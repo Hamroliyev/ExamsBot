@@ -1,0 +1,50 @@
+@page "/exams"
+@model ExamsBot.Pages.Exams.IndexModel
+@{
+    ViewData["Title"] = "Testlar";
+    ViewData["Section"] = "exams";
+}
+<h1>Testlar</h1>
+
+<div class="table-wrap">
+    @if (Model.Exams.Count == 0)
+    {
+        <p class="empty">Hali test yo'q. Testni o'qituvchi botda «➕ Test yaratish» orqali yaratadi.</p>
+    }
+    else
+    {
+        <table>
+            <thead>
+                <tr>
+                    <th>Test</th>
+                    <th>Guruh</th>
+                    <th>O'qituvchi</th>
+                    <th>Kod</th>
+                    <th class="number">Savollar</th>
+                    <th class="number">Topshirgan</th>
+                    <th class="number">O'rtacha</th>
+                    <th>Holati</th>
+                    <th>Yaratilgan</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (ExamRow exam in Model.Exams)
+                {
+                    <tr>
+                        <td><a href="/exams/@exam.ExamId">@exam.Name</a></td>
+                        <td>@(exam.GroupName ?? "guruhsiz")</td>
+                        <td>@exam.TeacherName</td>
+                        <td>@exam.TestKey</td>
+                        <td class="number">@exam.QuestionCount</td>
+                        <td class="number">@exam.SubmittedCount</td>
+                        <td class="number">@(exam.AverageScore is null ? "—" : PanelFormat.Percent(exam.AverageScore.Value))</td>
+                        <td>
+                            <span class="@(exam.IsOpen ? "badge badge-ok" : "badge badge-muted")">@(exam.IsOpen ? "Ochiq" : "Yopilgan")</span>
+                        </td>
+                        <td>@PanelFormat.Moment(exam.CreatedAt)</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+</div>

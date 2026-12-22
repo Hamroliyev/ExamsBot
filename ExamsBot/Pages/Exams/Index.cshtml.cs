@@ -1,0 +1,26 @@
+// Copyright (c) Coalition of the Good-Hearted Engineers
+// FREE TO USE FOR THE WORLD
+// -------------------------------------------------------
+
+using System.Collections.Generic;
+using System.Threading.Tasks;
+using ExamsBot.Models.AdminPanels;
+using ExamsBot.Services.Orchestrations.AdminPanels;
+
+namespace ExamsBot.Pages.Exams
+{
+    public class IndexModel : AdminPageModel
+    {
+        private readonly IAdminPanelOrchestrationService adminPanelOrchestrationService;
+
+        public IndexModel(IAdminPanelOrchestrationService adminPanelOrchestrationService)
+        {
+            this.adminPanelOrchestrationService = adminPanelOrchestrationService;
+        }
+
+        public List<ExamRow> Exams { get; private set; } = new List<ExamRow>();
+
+        public async Task OnGetAsync() =>
+            Exams = await this.adminPanelOrchestrationService.RetrieveExamsAsync();
+    }
+}

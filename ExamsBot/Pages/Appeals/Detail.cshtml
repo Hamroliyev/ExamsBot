@@ -1,0 +1,63 @@
+@page "/appeals/{id:guid}"
+@model ExamsBot.Pages.Appeals.DetailModel
+@{
+    AppealRow appeal = Model.Appeal;
+    ViewData["Title"] = $"Murojaat №{appeal.Number}";
+    ViewData["Section"] = "appeals";
+}
+<p><a href="/appeals">← Murojaatlar</a></p>
+<h1>Murojaat №@appeal.Number</h1>
+
+<div class="panel">
+    <dl class="details">
+        <dt>Holati</dt>
+        <dd><span class="@PanelFormat.StatusClass(appeal.Status)">@PanelFormat.StatusName(appeal.Status)</span></dd>
+        <dt>Kimdan</dt>
+        <dd>@appeal.AuthorName (@PanelFormat.RoleName(appeal.AuthorRole))</dd>
+        <dt>Telefon</dt>
+        <dd>@(appeal.AuthorPhoneNumber ?? "—")</dd>
+        <dt>Kimga</dt>
+        <dd>@appeal.RecipientName</dd>
+        <dt>Vaqti</dt>
+        <dd>@PanelFormat.Moment(appeal.CreatedAt)</dd>
+    </dl>
+    <p class="message-text">@appeal.Text</p>
+</div>
+
+@if (appeal.Status == AppealStatus.Open)
+{
+    <div class="panel">
+        <form method="post" asp-page-handler="Answer">
+            <div class="field">
+                <label for="answerText">Javob (muallifga botda yuboriladi)</label>
+                <textarea id="answerText" name="answerText" maxlength="2000" required></textarea>
+            </div>
+            <div class="actions">
+                <button type="submit" class="button">Javob yuborish</button>
+            </div>
+        </form>
+        <form method="post" asp-page-handler="Close" class="actions"
+              onsubmit="return confirm('Murojaat javobsiz yopilsinmi?');">
+            <button type="submit" class="button button-danger">Javobsiz yopish</button>
+        </form>
+    </div>
+}
+else
+{
+    <div class="panel">
+        <dl class="details">
+            <dt>Ko'rib chiqqan</dt>
+            <dd>@(appeal.HandledByName ?? "—")</dd>
+            <dt>Vaqti</dt>
+            <dd>@(appeal.HandledAt is null ? "—" : PanelFormat.Moment(appeal.HandledAt.Value))</dd>
+        </dl>
+        @if (!string.IsNullOrWhiteSpace(appeal.AnswerText))
+        {
+            <p class="message-text">@appeal.AnswerText</p>
+        }
+        else
+        {
+            <p class="muted">Javobsiz yopilgan.</p>
+        }
+    </div>
+}

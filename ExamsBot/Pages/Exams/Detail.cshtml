@@ -1,0 +1,76 @@
+@page "/exams/{id:guid}"
+@model ExamsBot.Pages.Exams.DetailModel
+@{
+    ExamDetailView detail = Model.Detail;
+    ViewData["Title"] = detail.Exam.Name;
+    ViewData["Section"] = "exams";
+}
+<p><a href="/exams">← Testlar</a></p>
+<h1>@detail.Exam.Name</h1>
+
+<div class="panel">
+    <dl class="details">
+        <dt>Holati</dt>
+        <dd><span class="@(detail.Exam.IsOpen ? "badge badge-ok" : "badge badge-muted")">@(detail.Exam.IsOpen ? "Ochiq" : "Yopilgan")</span></dd>
+        <dt>Test kodi</dt>
+        <dd>@detail.Exam.TestKey</dd>
+        <dt>Guruh</dt>
+        <dd>@(detail.Exam.GroupName ?? "guruhsiz")</dd>
+        <dt>O'qituvchi</dt>
+        <dd>@detail.Exam.TeacherName</dd>
+        <dt>Savollar soni</dt>
+        <dd>@detail.Exam.QuestionCount</dd>
+        <dt>To'g'ri javoblar</dt>
+        <dd>@detail.CorrectAnswers</dd>
+        <dt>O'rtacha natija</dt>
+        <dd>@(detail.Exam.AverageScore is null ? "—" : PanelFormat.Percent(detail.Exam.AverageScore.Value))</dd>
+        <dt>Yaratilgan</dt>
+        <dd>@PanelFormat.Moment(detail.Exam.CreatedAt)</dd>
+    </dl>
+</div>
+
+<div class="toolbar" style="margin-top: 28px">
+    <h2 style="margin: 0">Natijalar (@detail.Results.Count)</h2>
+    <span class="spacer"></span>
+    @if (detail.Results.Count > 0)
+    {
+        <a class="button button-quiet" href="/exams/@detail.Exam.ExamId?handler=Csv">CSV yuklab olish</a>
+    }
+</div>
+
+<div class="table-wrap">
+    @if (detail.Results.Count == 0)
+    {
+        <p class="empty">Bu testni hali hech kim topshirmagan.</p>
+    }
+    else
+    {
+        <table>
+            <thead>
+                <tr>
+                    <th class="number">O'rin</th>
+                    <th>O'quvchi</th>
+                    <th>Telefon</th>
+                    <th class="number">To'g'ri</th>
+                    <th class="number">Natija</th>
+                    <th>Xato savollar</th>
+                    <th>Topshirgan</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (ExamResultRow result in detail.Results)
+                {
+                    <tr>
+                        <td class="number">@result.Rank</td>
+                        <td>@result.StudentName</td>
+                        <td>@(result.PhoneNumber ?? "—")</td>
+                        <td class="number">@result.CorrectCount / @result.TotalQuestions</td>
+                        <td class="number">@PanelFormat.Percent(result.ScorePercentage)</td>
+                        <td>@(result.WrongQuestionNumbers.Count == 0 ? "—" : string.Join(", ", result.WrongQuestionNumbers))</td>
+                        <td>@PanelFormat.Moment(result.SubmittedAt)</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+</div>

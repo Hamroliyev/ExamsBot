@@ -2,16 +2,23 @@
 // FREE TO USE FOR THE WORLD
 // -------------------------------------------------------
 
-using ExamsBot.Models.Results;
-using ExamsBot.Services.Foundations.Results;
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using ExamsBot.Models.Assignments;
+using ExamsBot.Models.Exams;
+using ExamsBot.Models.Results;
+using ExamsBot.Services.Foundations.Results;
+using ExamsBot.Services.Processings.Exams;
+using Microsoft.EntityFrameworkCore;
 
 namespace ExamsBot.Services.Processings.Results
 {
     public class ResultProcessingService : IResultProcessingService
     {
+        private const decimal PassingScore = 60;
+
         private readonly IResultService resultService;
 
         public ResultProcessingService(IResultService resultService)
@@ -19,46 +26,111 @@ namespace ExamsBot.Services.Processings.Results
             this.resultService = resultService;
         }
 
-        public async ValueTask<Result> SubmitExamAsync(Result result)
+        public async ValueTask<Result> SubmitAnswersAsync(
+            Exam exam,
+            StudentAssignment studentAssignment,
+            string studentAnswers)
         {
-            result.SubmittedAt = DateTime.UtcNow;
-            return await this.resultService.AddResultAsync(result);
-        }
+            AnswerSheetScore score = AnswerSheet.Score(exam.CorrectAnswers, studentAnswers);
+            DateTime now = DateTime.UtcNow;
 
-        public IQueryable<Result> RetrieveExamResultsAsync(Guid examId) =>
-            this.resultService.RetrieveResultsByExamIdAsync(examId);
+            Result maybeResult =
+                await RetrieveResultAsync(studentAssignment.StudentId, exam.ExamId);
 
-        public IQueryable<Result> RetrieveStudentResultsAsync(Guid studentId) =>
-            this.resultService.RetrieveResultsByStudentIdAsync(studentId);
-
-        public async ValueTask<Result> CalculateScoreAsync(Result result, string correctAnswers)
-        {
-            var studentAnswers = result.StudentAnswers;
-            int correctCount = 0;
-            int wrongCount = 0;
-
-            // Simple answer comparison logic (format: "1A2B3C4D...")
-            for (int i = 0; i < Math.Min(studentAnswers.Length, correctAnswers.Length); i += 2)
+            if (maybeResult is null)
             {
-                if (i + 1 < studentAnswers.Length && i + 1 < correctAnswers.Length)
+                var result = new Result
                 {
-                    if (char.ToUpper(studentAnswers[i + 1]) == char.ToUpper(correctAnswers[i + 1]))
-                        correctCount++;
-                    else
-                        wrongCount++;
-                }
+                    ResultId = Guid.NewGuid(),
+                    AssignmentId = studentAssignment.AssignmentId,
+                    StudentId = studentAssignment.StudentId,
+                    ExamId = exam.ExamId,
+                    AttemptsCount = 1,
+                    BestAttemptScore = score.ScorePercentage,
+                    AverageAttemptScore = score.ScorePercentage,
+                    FirstAttemptAt = now,
+                    Status = ResultStatus.Graded,
+                    CreatedAt = now
+                };
+
+                ApplyScore(result, score, studentAnswers, exam, now);
+
+                return await this.resultService.AddResultAsync(result);
             }
 
-            result.CorrectCount = correctCount;
-            result.WrongCount = wrongCount;
-            int total = correctCount + wrongCount;
-            result.ScorePercentage = total > 0 ? (decimal)correctCount / total * 100 : 0;
-            result.Grade = CalculateGrade(result.ScorePercentage);
+            decimal previousTotal = maybeResult.AverageAttemptScore * maybeResult.AttemptsCount;
+            maybeResult.AttemptsCount++;
 
-            return await this.resultService.ModifyResultAsync(result);
+            maybeResult.AverageAttemptScore = Math.Round(
+                (previousTotal + score.ScorePercentage) / maybeResult.AttemptsCount, 2);
+
+            // The best attempt is the one that counts
+            if (score.ScorePercentage > maybeResult.BestAttemptScore)
+            {
+                maybeResult.BestAttemptScore = score.ScorePercentage;
+                ApplyScore(maybeResult, score, studentAnswers, exam, now);
+            }
+
+            maybeResult.LastAttemptAt = now;
+            maybeResult.UpdatedAt = now;
+
+            return await this.resultService.ModifyResultAsync(maybeResult);
         }
 
-        private string CalculateGrade(decimal score) => score switch
+        public IQueryable<Result> RetrieveAllResults() =>
+            this.resultService.RetrieveAllResults();
+
+        public async ValueTask<Result> RetrieveResultAsync(Guid studentId, Guid examId) =>
+            await this.resultService.RetrieveAllResults()
+                .FirstOrDefaultAsync(result =>
+                    result.StudentId == studentId && result.ExamId == examId);
+
+        public async ValueTask<List<Result>> RetrieveResultsByExamIdAsync(Guid examId) =>
+            await this.resultService.RetrieveResultsByExamIdAsync(examId)
+                .OrderByDescending(result => result.CorrectCount)
+                .ThenBy(result => result.SubmittedAt)
+                .ToListAsync();
+
+        public async ValueTask<List<Result>> RetrieveRecentResultsByStudentIdAsync(
+            Guid studentId,
+            int count)
+        {
+            return await this.resultService.RetrieveResultsByStudentIdAsync(studentId)
+                .OrderByDescending(result => result.SubmittedAt)
+                .Take(count)
+                .ToListAsync();
+        }
+
+        public async ValueTask<List<Result>> RetrieveResultsByStudentIdSinceAsync(
+            Guid studentId,
+            DateTime since)
+        {
+            return await this.resultService.RetrieveResultsByStudentIdAsync(studentId)
+                .Where(result => result.SubmittedAt >= since)
+                .OrderBy(result => result.SubmittedAt)
+                .ToListAsync();
+        }
+
+        private static void ApplyScore(
+            Result result,
+            AnswerSheetScore score,
+            string studentAnswers,
+            Exam exam,
+            DateTime submittedAt)
+        {
+            result.StudentAnswers = studentAnswers;
+            result.CorrectCount = score.CorrectCount;
+            result.WrongCount = score.WrongCount;
+            result.TotalQuestions = score.TotalQuestions;
+            result.ScorePercentage = score.ScorePercentage;
+            result.Grade = CalculateGrade(score.ScorePercentage);
+            result.IsPassed = score.ScorePercentage >= PassingScore;
+            result.SubmittedAt = submittedAt;
+            result.LastAttemptAt = submittedAt;
+            result.IsLateSubmission = exam.Deadline is not null && submittedAt > exam.Deadline;
+        }
+
+        private static string CalculateGrade(decimal score) => score switch
         {
             >= 90 => "A",
             >= 80 => "B",

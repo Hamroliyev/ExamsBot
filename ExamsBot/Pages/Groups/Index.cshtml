@@ -1,0 +1,40 @@
+@page "/groups"
+@model ExamsBot.Pages.Groups.IndexModel
+@{
+    ViewData["Title"] = "Guruhlar";
+    ViewData["Section"] = "groups";
+}
+<h1>Guruhlar</h1>
+
+<div class="table-wrap">
+    @if (Model.Groups.Count == 0)
+    {
+        <p class="empty">Hali guruh yo'q. Guruhni o'qituvchi botda «➕ Guruh yaratish» orqali yaratadi.</p>
+    }
+    else
+    {
+        <table>
+            <thead>
+                <tr>
+                    <th>Guruh</th>
+                    <th>O'qituvchi</th>
+                    <th class="number">O'quvchilar</th>
+                    <th class="number">Oylik to'lov</th>
+                    <th>Qo'shilish kodi</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (GroupRow group in Model.Groups)
+                {
+                    <tr>
+                        <td><a href="/groups/@group.GroupId">@group.Name</a></td>
+                        <td>@group.TeacherName</td>
+                        <td class="number">@group.StudentCount</td>
+                        <td class="number">@(group.MonthlyFee > 0 ? PanelFormat.Money(group.MonthlyFee) : "belgilanmagan")</td>
+                        <td>@group.JoinCode</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+</div>

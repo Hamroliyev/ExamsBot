@@ -1,0 +1,159 @@
+@page "/payments"
+@model PaymentsModel
+@{
+    ViewData["Title"] = "To'lovlar";
+    ViewData["Section"] = "payments";
+    PaymentsView view = Model.View;
+    string monthParameter = PanelFormat.MonthParameter(view.Month);
+}
+<h1>To'lovlar — @PanelFormat.MonthName(view.Month)</h1>
+
+<form method="get" class="toolbar">
+    <div class="field">
+        <label for="month">Oy</label>
+        <input type="month" id="month" name="month" value="@monthParameter" />
+    </div>
+    <button type="submit" class="button button-quiet">Ko'rsatish</button>
+    <span class="spacer"></span>
+    @if (view.Ledger.Count > 0)
+    {
+        <a class="button button-quiet" href="/payments?handler=Csv&amp;month=@monthParameter">CSV yuklab olish</a>
+    }
+</form>
+
+<div class="cards">
+    <div class="card">
+        <div class="label">Kutilgan</div>
+        <div class="value small">@PanelFormat.Money(view.Expected)</div>
+    </div>
+    <div class="card">
+        <div class="label">Tushgan</div>
+        <div class="value small">@PanelFormat.Money(view.Collected)</div>
+    </div>
+    <div class="card">
+        <div class="label">Qarz</div>
+        <div class="value small">@PanelFormat.Money(view.Debt)</div>
+    </div>
+</div>
+
+<h2>To'lov qo'shish</h2>
+@if (view.Ledger.Count == 0)
+{
+    <p class="muted">
+        Oylik to'lovi belgilangan va o'quvchisi bor guruh yo'q.
+        To'lovni <a href="/groups">guruh sahifasida</a> belgilang.
+    </p>
+}
+else
+{
+    <form method="post" asp-page-handler="Add" class="panel toolbar" style="margin-bottom: 0">
+        <input type="hidden" name="month" value="@monthParameter" />
+        <div class="field">
+            <label for="target">O'quvchi</label>
+            <select id="target" name="target" required>
+                <option value="">— tanlang —</option>
+                @foreach (var row in view.Ledger)
+                {
+                    <option value="@row.Group.GroupId|@row.Student.Id">@row.Group.Name — @row.Student.FullName (qarz: @PanelFormat.Money(row.Debt))</option>
+                }
+            </select>
+        </div>
+        <div class="field">
+            <label for="amount">Summa, so'm</label>
+            <input type="text" id="amount" name="amount" inputmode="numeric" placeholder="400000" required />
+        </div>
+        <button type="submit" class="button">@PanelFormat.MonthName(view.Month) uchun qo'shish</button>
+    </form>
+    <p class="muted">O'quvchi va ota-onasiga botda tasdiq xabari yuboriladi.</p>
+}
+
+<h2>Hisob-kitob</h2>
+<div class="table-wrap">
+    @if (view.Ledger.Count == 0)
+    {
+        <p class="empty">Ko'rsatadigan ma'lumot yo'q.</p>
+    }
+    else
+    {
+        <table>
+            <thead>
+                <tr>
+                    <th>Guruh</th>
+                    <th>O'quvchi</th>
+                    <th>Telefon</th>
+                    <th class="number">Oylik to'lov</th>
+                    <th class="number">To'langan</th>
+                    <th class="number">Qarz</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var row in view.Ledger)
+                {
+                    <tr>
+                        <td><a href="/groups/@row.Group.GroupId?month=@monthParameter">@row.Group.Name</a></td>
+                        <td>@row.Student.FullName</td>
+                        <td>@(row.Student.PhoneNumber ?? "—")</td>
+                        <td class="number">@PanelFormat.Money(row.Group.MonthlyFee)</td>
+                        <td class="number">@PanelFormat.Money(row.Paid)</td>
+                        <td class="number @(row.Debt > 0 ? "debt" : null)">@PanelFormat.Money(row.Debt)</td>
+                    </tr>
+                }
+            </tbody>
+            <tfoot>
+                <tr>
+                    <td colspan="3">Jami</td>
+                    <td class="number">@PanelFormat.Money(view.Expected)</td>
+                    <td class="number">@PanelFormat.Money(view.Ledger.Sum(row => row.Paid))</td>
+                    <td class="number">@PanelFormat.Money(view.Debt)</td>
+                </tr>
+            </tfoot>
+        </table>
+    }
+</div>
+
+<h2>Kiritilgan to'lovlar (@view.Payments.Count)</h2>
+<div class="table-wrap">
+    @if (view.Payments.Count == 0)
+    {
+        <p class="empty">Bu oy uchun to'lov kiritilmagan.</p>
+    }
+    else
+    {
+        <table>
+            <thead>
+                <tr>
+                    <th>Kiritilgan vaqt</th>
+                    <th>O'quvchi</th>
+                    <th>Guruh</th>
+                    <th class="number">Summa</th>
+                    <th>Kim kiritgan</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (PaymentRow payment in view.Payments)
+                {
+                    <tr>
+                        <td>@PanelFormat.Moment(payment.CreatedAt)</td>
+                        <td>@payment.StudentName</td>
+                        <td>@payment.GroupName</td>
+                        <td class="number">@PanelFormat.Money(payment.Amount)</td>
+                        <td>@payment.RecordedByName</td>
+                        <td>
+                            <form method="post" asp-page-handler="Delete" class="inline-form"
+                                  onsubmit="return confirm('Bu to\'lov yozuvi o\'chirilsinmi?');">
+                                <input type="hidden" name="paymentId" value="@payment.PaymentId" />
+                                <input type="hidden" name="month" value="@monthParameter" />
+                                <button type="submit" class="button button-danger">O'chirish</button>
+                            </form>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+</div>
+@if (view.Payments.Count > 0)
+{
+    <p class="muted">Xato kiritilgan to'lovni o'chirib, to'g'risini qaytadan kiriting. O'chirilganda hech kimga xabar yuborilmaydi.</p>
+}

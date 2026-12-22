@@ -1,0 +1,58 @@
+@page "/appeals"
+@model ExamsBot.Pages.Appeals.IndexModel
+@{
+    ViewData["Title"] = "Murojaatlar";
+    ViewData["Section"] = "appeals";
+
+    (AppealStatus? Status, string Label)[] tabs =
+    {
+        (null, "Hammasi"),
+        (AppealStatus.Open, "Javob kutilmoqda"),
+        (AppealStatus.Answered, "Javob berilgan"),
+        (AppealStatus.Closed, "Yopilgan")
+    };
+}
+<h1>Murojaatlar</h1>
+
+<nav class="tabs">
+    @foreach (var tab in tabs)
+    {
+        <a href="/appeals@(tab.Status is null ? null : "?status=" + tab.Status)"
+           class="@(Model.Status == tab.Status ? "active" : null)">@tab.Label</a>
+    }
+</nav>
+
+<div class="table-wrap">
+    @if (Model.Appeals.Count == 0)
+    {
+        <p class="empty">Murojaat yo'q.</p>
+    }
+    else
+    {
+        <table>
+            <thead>
+                <tr>
+                    <th class="number">№</th>
+                    <th>Vaqti</th>
+                    <th>Kimdan</th>
+                    <th>Kimga</th>
+                    <th>Matn</th>
+                    <th>Holati</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (AppealRow appeal in Model.Appeals)
+                {
+                    <tr>
+                        <td class="number"><a href="/appeals/@appeal.AppealId">@appeal.Number</a></td>
+                        <td>@PanelFormat.Moment(appeal.CreatedAt)</td>
+                        <td>@appeal.AuthorName <span class="muted">(@PanelFormat.RoleName(appeal.AuthorRole))</span></td>
+                        <td>@appeal.RecipientName</td>
+                        <td><a href="/appeals/@appeal.AppealId">@PanelFormat.Excerpt(appeal.Text, 120)</a></td>
+                        <td><span class="@PanelFormat.StatusClass(appeal.Status)">@PanelFormat.StatusName(appeal.Status)</span></td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+</div>

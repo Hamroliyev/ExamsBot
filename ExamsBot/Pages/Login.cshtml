@@ -1,0 +1,32 @@
+@page "/login"
+@model LoginModel
+@{
+    Layout = null;
+}
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Kirish — Penguin Education</title>
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+</head>
+<body>
+    <main class="login">
+        <h1>Penguin Education — veb-panel</h1>
+        <p class="muted">
+            Telegram botda «🖥 Veb-panel» tugmasini bosing va bot yuborgan kodni shu yerga kiriting.
+        </p>
+        @if (Model.ErrorMessage is not null)
+        {
+            <p class="notice notice-error" role="alert">@Model.ErrorMessage</p>
+        }
+        <form method="post">
+            <label for="code">Kirish kodi</label>
+            <input type="text" id="code" name="code" inputmode="numeric" autocomplete="one-time-code"
+                   maxlength="12" required autofocus />
+            <button type="submit" class="button">Kirish</button>
+        </form>
+    </main>
+</body>
+</html>

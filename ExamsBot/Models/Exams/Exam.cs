@@ -7,6 +7,7 @@ using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 using ExamsBot.Models.Assignments;
+using ExamsBot.Models.Groups;
 using ExamsBot.Models.Results;
 using ExamsBot.Models.TelegramUsers;
 
@@ -27,7 +28,7 @@ namespace ExamsBot.Models.Exams
         [Range(1, 100)]
         public int QuestionCount { get; set; }
 
-        // Correct answers in format: "1a2b3c4d..."
+        // Correct answers as normalized lowercase letters, one per question: "abcd..."
         [Required]
         [MaxLength(500)]
         public string CorrectAnswers { get; set; }
@@ -57,6 +58,9 @@ namespace ExamsBot.Models.Exams
         [Required]
         public Guid CreatedByTeacherId { get; set; }
 
+        // Group this exam was given to (null = open to anyone with the test key)
+        public Guid? GroupId { get; set; }
+
         // Timestamps
         public DateTime CreatedDate { get; set; }
         public DateTime UpdatedDate { get; set; }
@@ -78,6 +82,9 @@ namespace ExamsBot.Models.Exams
         // Navigation properties
         [ForeignKey(nameof(CreatedByTeacherId))]
         public TelegramUser Teacher { get; set; }
+
+        [ForeignKey(nameof(GroupId))]
+        public Group Group { get; set; }
 
         // All assignments of this exam to students
         public ICollection<StudentAssignment> Assignments { get; set; } = new List<StudentAssignment>();

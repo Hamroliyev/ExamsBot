@@ -2,12 +2,11 @@
 // FREE TO USE FOR THE WORLD
 // -------------------------------------------------------
 
-using Microsoft.Extensions.Configuration;
 using System;
 using System.Threading;
 using System.Threading.Tasks;
+using Microsoft.Extensions.Configuration;
 using Telegram.Bot;
-using Telegram.Bot.Exceptions;
 using Telegram.Bot.Polling;
 using Telegram.Bot.Types;
 using Telegram.Bot.Types.Enums;
@@ -24,9 +23,15 @@ namespace ExamsBot.Brokers.Telegrams
         public TelegramBroker(IConfiguration configuration)
         {
             this.configuration = configuration;
-            string token = this.configuration["BotConfiguration:BotToken"]
-                ?? throw new InvalidOperationException(
-                    "Bot token is not configured in BotConfiguration:BotToken");
+            string token = this.configuration["BotConfiguration:BotToken"];
+
+            if (string.IsNullOrWhiteSpace(token))
+            {
+                throw new InvalidOperationException(
+                    "Bot token is not configured. Set it with: " +
+                    "dotnet user-secrets set \"BotConfiguration:BotToken\" \"<token>\" " +
+                    "or the BotConfiguration__BotToken environment variable.");
+            }
 
             this.telegramBotClient = new TelegramBotClient(token);
             this.InitializeReceiver();
@@ -64,11 +69,30 @@ namespace ExamsBot.Brokers.Telegrams
                 messageId: messageId);
         }
 
+        public async ValueTask AnswerCallbackQueryAsync(string callbackQueryId) =>
+            await this.telegramBotClient.AnswerCallbackQueryAsync(callbackQueryId);
+
+        public async ValueTask EditMessageTextAsync(
+            long userTelegramId,
+            int messageId,
+            string message,
+            InlineKeyboardMarkup replyMarkup = null)
+        {
+            ValidateMessage(message);
+            ValidateMessageId(messageId);
+
+            await this.telegramBotClient.EditMessageTextAsync(
+                chatId: userTelegramId,
+                messageId: messageId,
+                text: message,
+                replyMarkup: replyMarkup);
+        }
+
         private void InitializeReceiver()
         {
             ReceiverOptions receiverOptions = new ReceiverOptions
             {
-                AllowedUpdates = Array.Empty<UpdateType>(), // Receive all update types
+                AllowedUpdates = new[] { UpdateType.Message, UpdateType.CallbackQuery },
                 ThrowPendingUpdates = true // Drop pending updates on bot restart
             };
 
@@ -95,9 +119,11 @@ namespace ExamsBot.Brokers.Telegrams
             Exception exception,
             CancellationToken cancellationToken)
         {
-            // Let exception bubble up - do not catch or handle
-            // Exception handling should be in service layer
-            return Task.FromException(exception);
+            // Never rethrow here: a faulted error handler stops the polling loop for good.
+            Console.Error.WriteLine(
+                $"[ERROR] {DateTime.UtcNow:yyyy-MM-dd HH:mm:ss} - Telegram polling error: {exception}");
+
+            return Task.CompletedTask;
         }
 
         private static void ValidateMessage(string message)
@@ -128,11 +154,5 @@ namespace ExamsBot.Brokers.Telegrams
                     "Message ID must be positive.",
                     nameof(messageId));
         }
-
-        private static void LogError(string message) =>
-            Console.WriteLine($"[ERROR] {DateTime.UtcNow:yyyy-MM-dd HH:mm:ss} - {message}");
-
-        private static void LogWarning(string message) =>
-            Console.WriteLine($"[WARNING] {DateTime.UtcNow:yyyy-MM-dd HH:mm:ss} - {message}");
     }
 }

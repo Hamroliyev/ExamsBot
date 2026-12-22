@@ -11,6 +11,7 @@ namespace ExamsBot.Models.TelegramUserMessages
         Contact = 2,
         Document = 3,
         Photo = 4,
+        Callback = 5, // Inline button press; MessageText holds the callback data
         Unknown = 99
     }
 }

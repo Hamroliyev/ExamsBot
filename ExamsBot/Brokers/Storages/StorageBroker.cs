@@ -6,9 +6,14 @@ using System.Linq;
 using System.Threading.Tasks;
 using EFxceptions;
 using ExamsBot.Models.Admin;
+using ExamsBot.Models.Appeals;
 using ExamsBot.Models.Assignments;
+using ExamsBot.Models.Attendances;
 using ExamsBot.Models.Exams;
+using ExamsBot.Models.Groups;
+using ExamsBot.Models.GroupStudents;
 using ExamsBot.Models.Notifications;
+using ExamsBot.Models.Payments;
 using ExamsBot.Models.TelegramUserMessages;
 using ExamsBot.Models.Results;
 using ExamsBot.Models.TelegramUsers;
@@ -24,12 +29,12 @@ namespace ExamsBot.Brokers.Storages
         public StorageBroker(IConfiguration configuration)
         {
             this.configuration = configuration;
-            this.Database.Migrate();
         }
         public async ValueTask<T> InsertAsync<T>(T @object) where T : class
         {
             this.Entry(@object).State = EntityState.Added;
             await this.SaveChangesAsync();
+            this.Entry(@object).State = EntityState.Detached;
 
             return @object;
         }
@@ -41,13 +46,21 @@ namespace ExamsBot.Brokers.Storages
 
         public async ValueTask<T> SelectAsync<T>(params object[] @objectIds) where T : class
         {
-            return await this.FindAsync<T>(@objectIds);
+            T @object = await this.FindAsync<T>(@objectIds);
+
+            if (@object is not null)
+            {
+                this.Entry(@object).State = EntityState.Detached;
+            }
+
+            return @object;
         }
 
         public async ValueTask<T> UpdateAsync<T>(T @object) where T : class
         {
             this.Entry(@object).State = EntityState.Modified;
             await this.SaveChangesAsync();
+            this.Entry(@object).State = EntityState.Detached;
 
             return @object;
         }
@@ -80,6 +93,225 @@ namespace ExamsBot.Brokers.Storages
             AddTelegramUserMessageConfigurations(modelBuilder);
             AddNotificationConfigurations(modelBuilder);
             AddAdminLogConfigurations(modelBuilder);
+            AddParentStudentRelationshipConfigurations(modelBuilder);
+            AddStudentPerformancePeriodConfigurations(modelBuilder);
+            AddSubmissionAttemptConfigurations(modelBuilder);
+            AddGroupConfigurations(modelBuilder);
+            AddGroupStudentConfigurations(modelBuilder);
+            AddAppealConfigurations(modelBuilder);
+            AddAttendanceConfigurations(modelBuilder);
+            AddPaymentConfigurations(modelBuilder);
+        }
+
+        private static void AddAttendanceConfigurations(ModelBuilder modelBuilder)
+        {
+            modelBuilder.Entity<Attendance>(entity =>
+            {
+                entity.HasKey(a => a.AttendanceId);
+
+                // One mark per student per lesson day in a group
+                entity.HasIndex(a => new { a.GroupId, a.StudentId, a.LessonDate })
+                    .IsUnique();
+
+                entity.HasIndex(a => new { a.StudentId, a.LessonDate });
+
+                entity.HasOne(a => a.Group)
+                    .WithMany()
+                    .HasForeignKey(a => a.GroupId)
+                    .OnDelete(DeleteBehavior.Cascade);
+
+                entity.HasOne(a => a.Student)
+                    .WithMany()
+                    .HasForeignKey(a => a.StudentId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasOne(a => a.MarkedBy)
+                    .WithMany()
+                    .HasForeignKey(a => a.MarkedById)
+                    .OnDelete(DeleteBehavior.Restrict);
+            });
+        }
+
+        private static void AddPaymentConfigurations(ModelBuilder modelBuilder)
+        {
+            modelBuilder.Entity<Payment>(entity =>
+            {
+                entity.HasKey(p => p.PaymentId);
+
+                entity.HasIndex(p => p.PeriodMonth);
+                entity.HasIndex(p => p.StudentId);
+                entity.HasIndex(p => p.GroupId);
+
+                entity.Property(p => p.Amount)
+                    .HasPrecision(18, 2);
+
+                // Money records are never removed together with something else
+                entity.HasOne(p => p.Student)
+                    .WithMany()
+                    .HasForeignKey(p => p.StudentId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasOne(p => p.Group)
+                    .WithMany()
+                    .HasForeignKey(p => p.GroupId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasOne(p => p.RecordedBy)
+                    .WithMany()
+                    .HasForeignKey(p => p.RecordedById)
+                    .OnDelete(DeleteBehavior.Restrict);
+            });
+        }
+
+        private static void AddAppealConfigurations(ModelBuilder modelBuilder)
+        {
+            modelBuilder.Entity<Appeal>(entity =>
+            {
+                entity.HasKey(a => a.AppealId);
+
+                entity.HasIndex(a => a.Number)
+                    .IsUnique();
+
+                entity.HasIndex(a => a.Status);
+                entity.HasIndex(a => a.AuthorId);
+                entity.HasIndex(a => a.RecipientId);
+
+                entity.HasOne(a => a.Author)
+                    .WithMany()
+                    .HasForeignKey(a => a.AuthorId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasOne(a => a.Recipient)
+                    .WithMany()
+                    .HasForeignKey(a => a.RecipientId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasOne(a => a.HandledBy)
+                    .WithMany()
+                    .HasForeignKey(a => a.HandledById)
+                    .OnDelete(DeleteBehavior.SetNull);
+            });
+        }
+
+        private static void AddGroupConfigurations(ModelBuilder modelBuilder)
+        {
+            modelBuilder.Entity<Group>(entity =>
+            {
+                entity.HasKey(g => g.GroupId);
+
+                entity.HasIndex(g => g.TeacherId);
+
+                entity.HasIndex(g => g.JoinCode)
+                    .IsUnique();
+
+                entity.Property(g => g.MonthlyFee)
+                    .HasPrecision(18, 2);
+
+                entity.HasOne(g => g.Teacher)
+                    .WithMany()
+                    .HasForeignKey(g => g.TeacherId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasMany(g => g.Students)
+                    .WithOne(s => s.Group)
+                    .HasForeignKey(s => s.GroupId)
+                    .OnDelete(DeleteBehavior.Cascade);
+            });
+        }
+
+        private static void AddGroupStudentConfigurations(ModelBuilder modelBuilder)
+        {
+            modelBuilder.Entity<GroupStudent>(entity =>
+            {
+                entity.HasKey(s => s.GroupStudentId);
+
+                entity.HasIndex(s => new { s.GroupId, s.StudentId })
+                    .IsUnique();
+
+                entity.HasOne(s => s.Student)
+                    .WithMany()
+                    .HasForeignKey(s => s.StudentId)
+                    .OnDelete(DeleteBehavior.Restrict);
+            });
+        }
+
+        private static void AddParentStudentRelationshipConfigurations(ModelBuilder modelBuilder)
+        {
+            modelBuilder.Entity<ParentStudentRelationship>(entity =>
+            {
+                entity.HasKey(r => r.ParentStudentRelationshipId);
+
+                entity.HasIndex(r => new { r.ParentId, r.StudentId })
+                    .IsUnique();
+
+                entity.HasOne(r => r.Parent)
+                    .WithMany(u => u.ParentRelationships)
+                    .HasForeignKey(r => r.ParentId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasOne(r => r.Student)
+                    .WithMany(u => u.StudentRelationships)
+                    .HasForeignKey(r => r.StudentId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasOne(r => r.VerifiedByUser)
+                    .WithMany()
+                    .HasForeignKey(r => r.VerifiedBy)
+                    .OnDelete(DeleteBehavior.SetNull);
+            });
+        }
+
+        private static void AddStudentPerformancePeriodConfigurations(ModelBuilder modelBuilder)
+        {
+            modelBuilder.Entity<StudentPerformancePeriod>(entity =>
+            {
+                entity.HasKey(p => p.StudentPerformancePeriodId);
+
+                entity.HasIndex(p => p.StudentId);
+
+                entity.Property(p => p.AverageScore).HasPrecision(5, 2);
+                entity.Property(p => p.HighestScore).HasPrecision(5, 2);
+                entity.Property(p => p.LowestScore).HasPrecision(5, 2);
+                entity.Property(p => p.ScoreImprovement).HasPrecision(6, 2);
+
+                entity.HasOne(p => p.Teacher)
+                    .WithMany(u => u.ViewablePerformancePeriods)
+                    .HasForeignKey(p => p.TeacherId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasOne(p => p.Student)
+                    .WithMany()
+                    .HasForeignKey(p => p.StudentId)
+                    .OnDelete(DeleteBehavior.Restrict);
+            });
+        }
+
+        private static void AddSubmissionAttemptConfigurations(ModelBuilder modelBuilder)
+        {
+            modelBuilder.Entity<SubmissionAttempt>(entity =>
+            {
+                entity.HasKey(a => a.SubmissionAttemptId);
+
+                entity.HasIndex(a => new { a.AssignmentId, a.AttemptNumber })
+                    .IsUnique();
+
+                entity.Property(a => a.ScorePercentage).HasPrecision(5, 2);
+
+                entity.HasOne(a => a.Assignment)
+                    .WithMany(assignment => assignment.SubmissionAttempts)
+                    .HasForeignKey(a => a.AssignmentId)
+                    .OnDelete(DeleteBehavior.Cascade);
+
+                entity.HasOne(a => a.Student)
+                    .WithMany()
+                    .HasForeignKey(a => a.StudentId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasOne(a => a.Exam)
+                    .WithMany()
+                    .HasForeignKey(a => a.ExamId)
+                    .OnDelete(DeleteBehavior.Restrict);
+            });
         }
 
         private static void AddTelegramUserConfigurations(ModelBuilder modelBuilder)
@@ -89,6 +321,9 @@ namespace ExamsBot.Brokers.Storages
                 entity.HasKey(u => u.Id);
 
                 entity.HasIndex(u => u.TelegramId)
+                    .IsUnique();
+
+                entity.HasIndex(u => u.ParentLinkCode)
                     .IsUnique();
 
                 entity.Property(u => u.FirstName)
@@ -134,6 +369,14 @@ namespace ExamsBot.Brokers.Storages
 
                 entity.HasIndex(e => e.Status);
                 entity.HasIndex(e => e.CreatedByTeacherId);
+
+                entity.HasIndex(e => e.TestKey)
+                    .IsUnique();
+
+                entity.HasOne(e => e.Group)
+                    .WithMany()
+                    .HasForeignKey(e => e.GroupId)
+                    .OnDelete(DeleteBehavior.SetNull);
 
                 entity.Property(e => e.ExamName)
                     .IsRequired()
@@ -227,7 +470,7 @@ namespace ExamsBot.Brokers.Storages
         {
             modelBuilder.Entity<TelegramUserMessage>(entity =>
             {
-                entity.HasKey(m => m.Id);
+                entity.HasKey(m => m.TelegramUserMessageId);
 
                 entity.HasIndex(m => m.TelegramUserId);
                 entity.HasIndex(m => m.CreatedDate);
@@ -251,7 +494,7 @@ namespace ExamsBot.Brokers.Storages
         {
             modelBuilder.Entity<Notification>(entity =>
             {
-                entity.HasKey(n => n.Id);
+                entity.HasKey(n => n.NotificationId);
 
                 entity.HasIndex(n => n.RecipientId);
                 entity.HasIndex(n => n.IsSent);
@@ -275,7 +518,7 @@ namespace ExamsBot.Brokers.Storages
         {
             modelBuilder.Entity<AdminLog>(entity =>
             {
-                entity.HasKey(a => a.Id);
+                entity.HasKey(a => a.AdminLogId);
 
                 entity.HasIndex(a => a.AdminId);
                 entity.HasIndex(a => a.Action);
@@ -294,7 +537,5 @@ namespace ExamsBot.Brokers.Storages
                     .OnDelete(DeleteBehavior.Restrict);
             });
         }
-
-        public override void Dispose() { }
     }
 }

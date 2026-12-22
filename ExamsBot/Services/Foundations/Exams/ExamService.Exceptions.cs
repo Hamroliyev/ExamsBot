@@ -3,13 +3,13 @@
 // -------------------------------------------------------
 
 using System;
-using System.Data.Entity.Infrastructure;
-using System.Data.SqlClient;
 using System.Linq;
 using System.Threading.Tasks;
 using EFxceptions.Models.Exceptions;
 using ExamsBot.Models.Exams;
 using ExamsBot.Models.Exams.Exceptions;
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
 using Xeptions;
 
 namespace ExamsBot.Services.Foundations.Exams
@@ -44,7 +44,7 @@ namespace ExamsBot.Services.Foundations.Exams
 
                 throw CreateAndLogValidationException(alreadyExistsExamException);
             }
-            catch (SqlException sqlException)
+            catch (SqliteException sqlException)
             {
                 var failedExamStorageException =
                     new FailedExamStorageException(sqlException);
@@ -80,7 +80,7 @@ namespace ExamsBot.Services.Foundations.Exams
             {
                 return returningQueryableExamFunction();
             }
-            catch (SqlException sqlException)
+            catch (SqliteException sqlException)
             {
                 var failedExamStorageException =
                     new FailedExamStorageException(sqlException);
@@ -98,7 +98,9 @@ namespace ExamsBot.Services.Foundations.Exams
 
         private Exception CreateAndLogValidationException(Exception exception)
         {
-            var examValidationException = new ExamValidationException(exception);
+            var examValidationException = exception is Xeption xeption 
+                ? new ExamValidationException(xeption)
+                : new ExamValidationException(new Xeption(exception.Message, exception));
             this.loggingBroker.LogError(examValidationException);
 
             return examValidationException;
@@ -106,7 +108,9 @@ namespace ExamsBot.Services.Foundations.Exams
 
         private ExamDependencyException CreateAndLogDependencyException(Exception exception)
         {
-            var examDependencyException = new ExamDependencyException(exception);
+            var examDependencyException = exception is Xeption xeption
+                ? new ExamDependencyException(xeption)
+                : new ExamDependencyException(new Xeption(exception.Message, exception));
             this.loggingBroker.LogError(examDependencyException);
 
             return examDependencyException;
@@ -122,7 +126,9 @@ namespace ExamsBot.Services.Foundations.Exams
 
         private ExamServiceException CreateAndLogServiceException(Exception exception)
         {
-            var examServiceException = new ExamServiceException(exception);
+            var examServiceException = exception is Xeption xeption
+                ? new ExamServiceException(xeption)
+                : new ExamServiceException(new Xeption(exception.Message, exception));
             this.loggingBroker.LogError(examServiceException);
 
             return examServiceException;

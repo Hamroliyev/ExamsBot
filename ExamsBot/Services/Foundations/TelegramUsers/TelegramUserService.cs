@@ -5,6 +5,7 @@
 using ExamsBot.Brokers.DateTimes;
 using ExamsBot.Brokers.Loggings;
 using ExamsBot.Brokers.Storages;
+using Microsoft.EntityFrameworkCore;
 using System;
 using System.Linq;
 using System.Threading.Tasks;

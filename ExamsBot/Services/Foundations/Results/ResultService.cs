@@ -50,11 +50,11 @@ namespace ExamsBot.Services.Foundations.Results
             });
 
         public IQueryable<Result> RetrieveResultsByExamIdAsync(Guid examId) =>
-            TryCatch(() => this.storageBroker.SelectResultsByExamIdAsync(examId)
+            TryCatch(() => this.storageBroker.SelectAllResults()
                 .Where(result => result.ExamId == examId));
 
         public IQueryable<Result> RetrieveResultsByStudentIdAsync(Guid studentId) =>
-            TryCatch(() => this.storageBroker.SelectResultsByStudentIdAsync(studentId)
+            TryCatch(() => this.storageBroker.SelectAllResults()
                 .Where(result => result.StudentId == studentId));
 
         public ValueTask<Result> ModifyResultAsync(Result result) =>

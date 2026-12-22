@@ -1,9 +1,10 @@
-﻿// Copyright (c) Coalition of the Good-Hearted Engineers
+// Copyright (c) Coalition of the Good-Hearted Engineers
 // FREE TO USE FOR THE WORLD
 // -------------------------------------------------------
 
-using ExamsBot.Models.TelegramUserMessages;
+using System;
 using System.Threading.Tasks;
+using ExamsBot.Models.TelegramUserMessages;
 
 namespace ExamsBot.Services.Orchestrations.Telegrams
 {
@@ -11,6 +12,9 @@ namespace ExamsBot.Services.Orchestrations.Telegrams
     {
         ValueTask<TelegramUserMessage> ProcessTelegramUserAsync(
             TelegramUserMessage telegramUserMessage);
-        void ListenTelegramUserMessage();
+
+        // Sends the weekly report to every parent who has not had one in the last six days.
+        // Returns how many parents received it.
+        ValueTask<int> SendWeeklyParentReportsAsync(DateTime utcNow);
     }
 }

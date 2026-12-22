@@ -23,5 +23,11 @@ namespace ExamsBot.Services.Foundations.Telegrams
         ValueTask DeleteMessageAsync(
             long userTelegramId,
             int messageId);
+
+        ValueTask EditMessageAsync(
+            long userTelegramId,
+            int messageId,
+            string message,
+            InlineKeyboardMarkup replyMarkup = null);
     }
 }

@@ -3,13 +3,13 @@
 // -------------------------------------------------------
 
 using System;
-using System.Data.Entity.Infrastructure;
-using System.Data.SqlClient;
 using System.Linq;
 using System.Threading.Tasks;
 using EFxceptions.Models.Exceptions;
 using ExamsBot.Models.Results;
 using ExamsBot.Models.Results.Exceptions;
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
 using Xeptions;
 
 namespace ExamsBot.Services.Foundations.Results
@@ -44,7 +44,7 @@ namespace ExamsBot.Services.Foundations.Results
 
                 throw CreateAndLogValidationException(alreadyExistsResultException);
             }
-            catch (SqlException sqlException)
+            catch (SqliteException sqlException)
             {
                 var failedResultStorageException =
                     new FailedResultStorageException(sqlException);
@@ -80,7 +80,7 @@ namespace ExamsBot.Services.Foundations.Results
             {
                 return returningQueryableResultFunction();
             }
-            catch (SqlException sqlException)
+            catch (SqliteException sqlException)
             {
                 var failedResultStorageException =
                     new FailedResultStorageException(sqlException);

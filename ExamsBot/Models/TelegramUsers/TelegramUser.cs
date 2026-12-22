@@ -47,6 +47,19 @@ namespace ExamsBot.Models.TelegramUsers
         public RegistrationStep CurrentRegistrationStep { get; set; }
         public bool IsActive { get; set; } = true;
 
+        // Multi-step conversation tracking (what the bot is waiting for)
+        public ConversationState ConversationState { get; set; }
+
+        [MaxLength(2000)]
+        public string ConversationData { get; set; }
+
+        // Student: code a parent sends to the bot to link to this student
+        [MaxLength(20)]
+        public string ParentLinkCode { get; set; }
+
+        // Parent: when the last weekly report was sent
+        public DateTime? LastWeeklyReportAt { get; set; }
+
         // Timestamps
         public DateTime RegisteredAt { get; set; }
         public DateTime LastActive { get; set; }

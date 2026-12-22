@@ -1,0 +1,55 @@
+@page "/"
+@model IndexModel
+@{
+    ViewData["Title"] = "Bosh sahifa";
+    ViewData["Section"] = "home";
+    DashboardView dashboard = Model.Dashboard;
+}
+<h1>Bosh sahifa</h1>
+
+<div class="cards">
+    <a class="card" href="/users?role=Student">
+        <div class="label">O'quvchilar</div>
+        <div class="value">@dashboard.StudentCount</div>
+    </a>
+    <a class="card" href="/users?role=Teacher">
+        <div class="label">O'qituvchilar</div>
+        <div class="value">@dashboard.TeacherCount</div>
+    </a>
+    <a class="card" href="/users?role=Parent">
+        <div class="label">Ota-onalar</div>
+        <div class="value">@dashboard.ParentCount</div>
+    </a>
+    <a class="card" href="/groups">
+        <div class="label">Guruhlar</div>
+        <div class="value">@dashboard.GroupCount</div>
+    </a>
+    <a class="card" href="/exams">
+        <div class="label">Testlar (ochiq / jami)</div>
+        <div class="value">@dashboard.OpenExamCount / @dashboard.ExamCount</div>
+    </a>
+    <a class="card" href="/exams">
+        <div class="label">Topshirilgan javoblar</div>
+        <div class="value">@dashboard.ResultCount</div>
+    </a>
+    <a class="card" href="/appeals?status=Open">
+        <div class="label">Javob kutayotgan murojaatlar</div>
+        <div class="value">@dashboard.OpenAppealCount</div>
+    </a>
+</div>
+
+<h2>To'lovlar — @PanelFormat.MonthName(dashboard.Month)</h2>
+<div class="cards">
+    <a class="card" href="/payments">
+        <div class="label">Kutilgan</div>
+        <div class="value small">@PanelFormat.Money(dashboard.Expected)</div>
+    </a>
+    <a class="card" href="/payments">
+        <div class="label">Tushgan</div>
+        <div class="value small">@PanelFormat.Money(dashboard.Collected)</div>
+    </a>
+    <a class="card" href="/payments">
+        <div class="label">Qarz (@dashboard.DebtorCount ta qarzdor)</div>
+        <div class="value small">@PanelFormat.Money(dashboard.Debt)</div>
+    </a>
+</div>

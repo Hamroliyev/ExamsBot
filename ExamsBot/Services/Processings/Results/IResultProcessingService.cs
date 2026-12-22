@@ -2,18 +2,23 @@
 // FREE TO USE FOR THE WORLD
 // -------------------------------------------------------
 
-using ExamsBot.Models.Results;
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using ExamsBot.Models.Assignments;
+using ExamsBot.Models.Exams;
+using ExamsBot.Models.Results;
 
 namespace ExamsBot.Services.Processings.Results
 {
     public interface IResultProcessingService
     {
-        ValueTask<Result> SubmitExamAsync(Result result);
-        IQueryable<Result> RetrieveExamResultsAsync(Guid examId);
-        IQueryable<Result> RetrieveStudentResultsAsync(Guid studentId);
-        ValueTask<Result> CalculateScoreAsync(Result result, string correctAnswers);
+        ValueTask<Result> SubmitAnswersAsync(Exam exam, StudentAssignment studentAssignment, string studentAnswers);
+        IQueryable<Result> RetrieveAllResults();
+        ValueTask<Result> RetrieveResultAsync(Guid studentId, Guid examId);
+        ValueTask<List<Result>> RetrieveResultsByExamIdAsync(Guid examId);
+        ValueTask<List<Result>> RetrieveRecentResultsByStudentIdAsync(Guid studentId, int count);
+        ValueTask<List<Result>> RetrieveResultsByStudentIdSinceAsync(Guid studentId, DateTime since);
     }
 }

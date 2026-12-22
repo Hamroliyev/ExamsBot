@@ -1,80 +1,113 @@
-﻿// Copyright (c) Coalition of the Good-Hearted Engineers
+// Copyright (c) Coalition of the Good-Hearted Engineers
 // FREE TO USE FOR THE WORLD
 // -------------------------------------------------------
 
+using System;
+using System.Threading.Tasks;
 using ExamsBot.Models.TelegramUserMessages;
 using ExamsBot.Models.TelegramUsers;
-using System.Linq;
-using System.Threading.Tasks;
-using Telegram.Bot.Types;
-using Telegram.Bot.Types.Enums;
 using Telegram.Bot.Types.ReplyMarkups;
 
 namespace ExamsBot.Services.Orchestrations.Telegrams
 {
     public partial class TelegramUserOrchestrationService
     {
-        private async ValueTask<bool> RegisterAsync(TelegramUserMessage telegramUserMessage)
+        private const int MaxNameLength = 100;
+
+        // Registration: 1) share own phone number, 2) send full name,
+        // 3) choose student or parent (teachers are appointed by an admin later).
+        private async ValueTask RegisterAsync(TelegramUserMessage telegramUserMessage)
         {
-            if (string.IsNullOrWhiteSpace(telegramUserMessage.TelegramUser.PhoneNumber))
+            TelegramUser user = telegramUserMessage.TelegramUser;
+            string text = telegramUserMessage.MessageText?.Trim();
+
+            if (string.IsNullOrWhiteSpace(user.PhoneNumber))
             {
-                if (telegramUserMessage.Message.Type == MessageType.Contact &&
-                    telegramUserMessage.TelegramUser.TelegramId == telegramUserMessage.Message.Contact.UserId)
+                if (telegramUserMessage.MessageType == TelegramUserMessageType.Contact &&
+                    !string.IsNullOrWhiteSpace(text))
                 {
-                    string phoneNumber = telegramUserMessage.Message.Contact.PhoneNumber;
-                    telegramUserMessage.TelegramUser.PhoneNumber = phoneNumber;
-                    telegramUserMessage.TelegramUser.Status = TelegramUserStatus.Teacher;
-
-                    await this.telegramUserProcessingService
-                        .ModifyTelegramUserAsync(telegramUserMessage.TelegramUser);
-
-                    await telegramService.SendMessageAsync(
-                        userTelegramId: telegramUserMessage.TelegramUser.TelegramId,
-                        message: "Iltimos ism familiyangizni jo'nating?");
-
-                    return true;
+                    // TelegramService carries the shared phone number as the message text
+                    user.PhoneNumber = text;
+                    user.CurrentRegistrationStep = RegistrationStep.WaitingForFullName;
+                    await this.telegramUserProcessingService.ModifyTelegramUserAsync(user);
+                    await SendAsync(user, BotTexts.AskFullName, new ReplyKeyboardRemove());
+                }
+                else
+                {
+                    await SendAsync(user, BotTexts.Welcome, SharePhoneKeyboard());
                 }
 
-                return false;
+                return;
             }
 
-            if (string.IsNullOrWhiteSpace(telegramUserMessage.TelegramUser.FirstName))
+            if (user.CurrentRegistrationStep == RegistrationStep.WaitingForRole)
             {
-                if (telegramUserMessage.Message.Type == MessageType.Text &&
-                    telegramUserMessage.TelegramUser.TelegramId == telegramUserMessage.Message.From.Id)
-                {
-                    string firstName = telegramUserMessage.Message.Text;
-                    telegramUserMessage.TelegramUser.FirstName = firstName;
+                await ReceiveRoleAsync(user, text);
 
-                    await this.telegramUserProcessingService
-                        .ModifyTelegramUserAsync(telegramUserMessage.TelegramUser);
-
-                    var markup = MainMarkupEng();
-
-                    WebAppInfo url = new WebAppInfo()
-                    {
-                        Url = "https://elsaspeak.com/en/ai/?variant=B"
-                    };
-
-                    await this.telegramService.SendMessageAsync(
-                        userTelegramId: telegramUserMessage.TelegramUser.TelegramId,
-                        message: "Penguin Education 📝\n\nQani o'zbekiston kelajagi, fikringizni qoldiring.",
-                        parseMode: ParseMode.Html,
-                        replyMarkup: (InlineKeyboardMarkup)InlineKeyboardButton.WithWebApp("Launch Mini-App", url));
-
-                    await this.telegramService.SendMessageAsync(
-                        userTelegramId: telegramUserMessage.TelegramUser.TelegramId,
-                        message: $"Penguin Education 👻\n\nThank you for registering {telegramUserMessage.TelegramUser.FirstName}, use it for good!",
-                        replyMarkup: markup);
-
-                    return true;
-                }
-
-                return false;
+                return;
             }
-            
-            return false;
+
+            bool isValidName = telegramUserMessage.MessageType == TelegramUserMessageType.Text
+                && !string.IsNullOrWhiteSpace(text)
+                && !text.StartsWith("/")
+                && text.Length <= MaxNameLength;
+
+            if (!isValidName)
+            {
+                await SendAsync(user, BotTexts.AskFullName, new ReplyKeyboardRemove());
+
+                return;
+            }
+
+            string[] nameParts = text.Split(' ', 2, StringSplitOptions.RemoveEmptyEntries);
+            user.FirstName = nameParts[0];
+            user.LastName = nameParts.Length > 1 ? nameParts[1].Trim() : null;
+
+            // Admins come from configuration, so they are not asked for a role
+            if (user.Role == TelegramUserRole.Admin)
+            {
+                await CompleteRegistrationAsync(user);
+
+                return;
+            }
+
+            user.CurrentRegistrationStep = RegistrationStep.WaitingForRole;
+            await this.telegramUserProcessingService.ModifyTelegramUserAsync(user);
+            await SendAsync(user, BotTexts.AskRole, RoleKeyboard());
+        }
+
+        private async ValueTask ReceiveRoleAsync(TelegramUser user, string text)
+        {
+            switch (text)
+            {
+                case BotTexts.RoleStudentButton:
+                    user.Role = TelegramUserRole.Student;
+                    break;
+
+                case BotTexts.RoleParentButton:
+                    user.Role = TelegramUserRole.Parent;
+                    break;
+
+                default:
+                    await SendAsync(user, BotTexts.AskRole, RoleKeyboard());
+                    return;
+            }
+
+            await CompleteRegistrationAsync(user);
+        }
+
+        private async ValueTask CompleteRegistrationAsync(TelegramUser user)
+        {
+            user.CurrentRegistrationStep = RegistrationStep.Completed;
+            user.IsFullyRegistered = true;
+            user.RegisteredAt = DateTime.UtcNow;
+            await this.telegramUserProcessingService.ModifyTelegramUserAsync(user);
+
+            string text = user.Role == TelegramUserRole.Parent
+                ? BotTexts.ParentRegistrationCompleted(user.FirstName)
+                : BotTexts.RegistrationCompleted(user.FirstName);
+
+            await SendMenuAsync(user, text);
         }
     }
 }
-

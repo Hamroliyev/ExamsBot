@@ -3,13 +3,13 @@
 // -------------------------------------------------------
 
 using System;
-using System.Data.Entity.Infrastructure;
-using System.Data.SqlClient;
 using System.Linq;
 using System.Threading.Tasks;
 using EFxceptions.Models.Exceptions;
 using ExamsBot.Models.TelegramUsers;
 using ExamsBot.Models.TelegramUsers.Exceptions;
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
 using Xeptions;
 
 namespace ExamsBot.Services.Foundations.TelegramUsers
@@ -44,7 +44,7 @@ namespace ExamsBot.Services.Foundations.TelegramUsers
 
                 throw CreateAndLogValidationException(alreadyExistsTelegramUserException);
             }
-            catch (SqlException sqlException)
+            catch (SqliteException sqlException)
             {
                 var failedTelegramUserStorageException =
                     new FailedTelegramUserStorageException(sqlException);
@@ -80,7 +80,7 @@ namespace ExamsBot.Services.Foundations.TelegramUsers
             {
                 return returningQueryableTelegramUserFunction();
             }
-            catch (SqlException sqlException)
+            catch (SqliteException sqlException)
             {
                 var failedTelegramUserStorageException =
                     new FailedTelegramUserStorageException(sqlException);
