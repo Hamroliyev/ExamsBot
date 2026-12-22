@@ -170,6 +170,17 @@ namespace ExamsBot.Tests.Panels
             Assert.Equal(Teacher, roleNotice.ChatId);
             Assert.Contains("o'qituvchi", roleNotice.Text);
 
+            // A made-up role is refused and leaves the user as they were
+            string afterBadRole = await client.PostFormAsync(
+                "/users",
+                "/users?handler=Role",
+                ("userId", teacherId),
+                ("newRole", "99"));
+
+            Assert.Contains("Rolni o'zgartirib bo'lmadi", afterBadRole);
+            Assert.Empty(factory.TakeSentMessages());
+            Assert.Contains("Nodira Teacherova", await client.GetAsync("/users?role=Teacher"));
+
             // An admin's role cannot be changed, even with a hand-made request
             string adminRow = await client.GetAsync("/users?role=Admin");
             Assert.Contains("Aziz Adminov", adminRow);

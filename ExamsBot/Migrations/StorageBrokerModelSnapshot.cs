@@ -385,6 +385,59 @@ namespace ExamsBot.Migrations
                     b.ToTable("Groups");
                 });
 
+            modelBuilder.Entity("ExamsBot.Models.Leads.Lead", b =>
+                {
+                    b.Property<Guid>("LeadId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("FullName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("HandledById")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Interest")
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(1000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("PhoneNumber")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Source")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid?>("TelegramUserId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("LeadId");
+
+                    b.HasIndex("HandledById");
+
+                    b.HasIndex("Status");
+
+                    b.HasIndex("TelegramUserId");
+
+                    b.ToTable("Leads");
+                });
+
             modelBuilder.Entity("ExamsBot.Models.Notifications.Notification", b =>
                 {
                     b.Property<Guid>("NotificationId")
@@ -1065,6 +1118,23 @@ namespace ExamsBot.Migrations
                         .IsRequired();
 
                     b.Navigation("Teacher");
+                });
+
+            modelBuilder.Entity("ExamsBot.Models.Leads.Lead", b =>
+                {
+                    b.HasOne("ExamsBot.Models.TelegramUsers.TelegramUser", "HandledBy")
+                        .WithMany()
+                        .HasForeignKey("HandledById")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("ExamsBot.Models.TelegramUsers.TelegramUser", "TelegramUser")
+                        .WithMany()
+                        .HasForeignKey("TelegramUserId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("HandledBy");
+
+                    b.Navigation("TelegramUser");
                 });
 
             modelBuilder.Entity("ExamsBot.Models.Notifications.Notification", b =>

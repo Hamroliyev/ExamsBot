@@ -43,6 +43,9 @@ namespace ExamsBot.Models.TelegramUsers
         SettingGroupFee = 83,
 
         // Teacher or admin: marking today's attendance sheet
-        MarkingAttendance = 90
+        MarkingAttendance = 90,
+
+        // Student or parent: asking to be enrolled in a course
+        WritingLeadInterest = 100
     }
 }

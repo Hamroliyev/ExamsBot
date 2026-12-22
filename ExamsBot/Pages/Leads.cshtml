@@ -1,0 +1,109 @@
+@page "/leads"
+@model LeadsModel
+@using ExamsBot.Models.Leads
+@{
+    ViewData["Title"] = "Lidlar";
+    ViewData["Section"] = "leads";
+
+    (LeadStatus? Status, string Label)[] tabs =
+    {
+        (null, "Hammasi"),
+        (LeadStatus.New, PanelFormat.LeadStatusName(LeadStatus.New)),
+        (LeadStatus.Contacted, PanelFormat.LeadStatusName(LeadStatus.Contacted)),
+        (LeadStatus.Enrolled, PanelFormat.LeadStatusName(LeadStatus.Enrolled)),
+        (LeadStatus.Rejected, PanelFormat.LeadStatusName(LeadStatus.Rejected))
+    };
+}
+<h1>Lidlar</h1>
+<p class="muted">
+    O'qishga qiziqqan, hali bog'lanish kerak bo'lgan odamlar. Botda «📝 Kursga yozilish» orqali
+    qoldirilgan arizalar shu yerga tushadi; qo'ng'iroq yoki tashrifni qo'lda qo'shing.
+</p>
+
+<h2>Lid qo'shish</h2>
+<form method="post" asp-page-handler="Add" class="panel toolbar">
+    <input type="hidden" name="status" value="@Model.Status" />
+    <div class="field">
+        <label for="fullName">Ism-familiya</label>
+        <input type="text" id="fullName" name="fullName" maxlength="200" required />
+    </div>
+    <div class="field">
+        <label for="phoneNumber">Telefon</label>
+        <input type="text" id="phoneNumber" name="phoneNumber" maxlength="30" inputmode="tel"
+               placeholder="+998901234567" required />
+    </div>
+    <div class="field">
+        <label for="interest">Nimaga qiziqadi</label>
+        <input type="text" id="interest" name="interest" maxlength="500" placeholder="Matematika, 9-sinf" />
+    </div>
+    <button type="submit" class="button">Qo'shish</button>
+</form>
+
+<div class="toolbar" style="margin-top: 28px">
+    <nav class="tabs" style="margin-bottom: 0">
+        @foreach (var tab in tabs)
+        {
+            <a href="/leads@(tab.Status is null ? null : "?status=" + tab.Status)"
+               class="@(Model.Status == tab.Status ? "active" : null)">@tab.Label</a>
+        }
+    </nav>
+    <span class="spacer"></span>
+    <span class="muted">Jami: @Model.Leads.Count</span>
+    @if (Model.Leads.Count > 0)
+    {
+        <a class="button button-quiet" href="/leads?handler=Csv@(Model.Status is null ? null : "&status=" + Model.Status)">CSV yuklab olish</a>
+    }
+</div>
+
+<div class="table-wrap">
+    @if (Model.Leads.Count == 0)
+    {
+        <p class="empty">Lid yo'q.</p>
+    }
+    else
+    {
+        <table>
+            <thead>
+                <tr>
+                    <th>Vaqti</th>
+                    <th>Ism-familiya</th>
+                    <th>Telefon</th>
+                    <th>Nimaga qiziqadi</th>
+                    <th>Manba</th>
+                    <th>Holati va izoh</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (LeadRow lead in Model.Leads)
+                {
+                    <tr>
+                        <td>@PanelFormat.Moment(lead.CreatedAt)</td>
+                        <td>@lead.FullName</td>
+                        <td>@lead.PhoneNumber</td>
+                        <td>@(lead.Interest ?? "—")</td>
+                        <td>@PanelFormat.LeadSourceName(lead.Source)</td>
+                        <td>
+                            <form method="post" asp-page-handler="Update" class="inline-form">
+                                <input type="hidden" name="leadId" value="@lead.LeadId" />
+                                <input type="hidden" name="status" value="@Model.Status" />
+                                <select name="newStatus" aria-label="@lead.FullName uchun holat">
+                                    @foreach (LeadStatus status in Enum.GetValues<LeadStatus>())
+                                    {
+                                        <option value="@status" selected="@(lead.Status == status)">@PanelFormat.LeadStatusName(status)</option>
+                                    }
+                                </select>
+                                <input type="text" name="note" value="@lead.Note" maxlength="1000"
+                                       placeholder="Izoh" aria-label="@lead.FullName uchun izoh" />
+                                <button type="submit" class="button button-quiet">Saqlash</button>
+                            </form>
+                            @if (lead.HandledByName is not null)
+                            {
+                                <span class="muted">Oxirgi o'zgartirgan: @lead.HandledByName</span>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+</div>

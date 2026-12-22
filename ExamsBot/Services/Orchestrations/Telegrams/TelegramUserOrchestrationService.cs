@@ -14,6 +14,7 @@ using ExamsBot.Services.Processings.Appeals;
 using ExamsBot.Services.Processings.Attendances;
 using ExamsBot.Services.Processings.Exams;
 using ExamsBot.Services.Processings.Groups;
+using ExamsBot.Services.Processings.Leads;
 using ExamsBot.Services.Processings.ParentStudentRelationships;
 using ExamsBot.Services.Processings.Payments;
 using ExamsBot.Services.Processings.Results;
@@ -43,6 +44,7 @@ namespace ExamsBot.Services.Orchestrations.Telegrams
         private readonly IAppealProcessingService appealProcessingService;
         private readonly IAttendanceProcessingService attendanceProcessingService;
         private readonly IPaymentProcessingService paymentProcessingService;
+        private readonly ILeadProcessingService leadProcessingService;
         private readonly ILoginCodeService loginCodeService;
         private readonly ILoggingBroker loggingBroker;
         private readonly string adminPanelUrl;
@@ -59,6 +61,7 @@ namespace ExamsBot.Services.Orchestrations.Telegrams
             IAppealProcessingService appealProcessingService,
             IAttendanceProcessingService attendanceProcessingService,
             IPaymentProcessingService paymentProcessingService,
+            ILeadProcessingService leadProcessingService,
             ILoginCodeService loginCodeService,
             ILoggingBroker loggingBroker,
             IConfiguration configuration)
@@ -76,6 +79,7 @@ namespace ExamsBot.Services.Orchestrations.Telegrams
             this.appealProcessingService = appealProcessingService;
             this.attendanceProcessingService = attendanceProcessingService;
             this.paymentProcessingService = paymentProcessingService;
+            this.leadProcessingService = leadProcessingService;
             this.loginCodeService = loginCodeService;
             this.loggingBroker = loggingBroker;
             this.adminPanelUrl = configuration["AdminPanel:Url"];
@@ -186,6 +190,10 @@ namespace ExamsBot.Services.Orchestrations.Telegrams
 
                 case BotTexts.AddChildButton when isParent:
                     await StartLinkingChildAsync(user);
+                    return true;
+
+                case BotTexts.EnrollButton when canWriteAppeals:
+                    await StartLeadAsync(user);
                     return true;
 
                 case BotTexts.WriteAppealButton when canWriteAppeals:
@@ -308,6 +316,10 @@ namespace ExamsBot.Services.Orchestrations.Telegrams
 
                 case ConversationState.LinkingChildCode:
                     await LinkChildByCodeAsync(user, text);
+                    break;
+
+                case ConversationState.WritingLeadInterest:
+                    await CreateLeadFromInterestAsync(user, text);
                     break;
 
                 case ConversationState.WritingAppealText:

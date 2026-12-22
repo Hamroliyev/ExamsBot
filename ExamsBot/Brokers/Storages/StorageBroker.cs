@@ -12,6 +12,7 @@ using ExamsBot.Models.Attendances;
 using ExamsBot.Models.Exams;
 using ExamsBot.Models.Groups;
 using ExamsBot.Models.GroupStudents;
+using ExamsBot.Models.Leads;
 using ExamsBot.Models.Notifications;
 using ExamsBot.Models.Payments;
 using ExamsBot.Models.TelegramUserMessages;
@@ -101,6 +102,29 @@ namespace ExamsBot.Brokers.Storages
             AddAppealConfigurations(modelBuilder);
             AddAttendanceConfigurations(modelBuilder);
             AddPaymentConfigurations(modelBuilder);
+            AddLeadConfigurations(modelBuilder);
+        }
+
+        private static void AddLeadConfigurations(ModelBuilder modelBuilder)
+        {
+            modelBuilder.Entity<Lead>(entity =>
+            {
+                entity.HasKey(l => l.LeadId);
+
+                entity.HasIndex(l => l.Status);
+                entity.HasIndex(l => l.TelegramUserId);
+
+                // A lead outlives the accounts it points to
+                entity.HasOne(l => l.TelegramUser)
+                    .WithMany()
+                    .HasForeignKey(l => l.TelegramUserId)
+                    .OnDelete(DeleteBehavior.SetNull);
+
+                entity.HasOne(l => l.HandledBy)
+                    .WithMany()
+                    .HasForeignKey(l => l.HandledById)
+                    .OnDelete(DeleteBehavior.SetNull);
+            });
         }
 
         private static void AddAttendanceConfigurations(ModelBuilder modelBuilder)

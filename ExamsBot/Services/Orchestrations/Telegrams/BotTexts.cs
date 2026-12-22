@@ -42,6 +42,7 @@ namespace ExamsBot.Services.Orchestrations.Telegrams
         public const string PaymentsButton = "💰 To'lovlar";
         public const string MyPaymentsButton = "💰 To'lovlarim";
         public const string WebPanelButton = "🖥 Veb-panel";
+        public const string EnrollButton = "📝 Kursga yozilish";
         public const string ContactButton = "ℹ️ Aloqa";
         public const string CancelButton = "❌ Bekor qilish";
         public const string SharePhoneButton = "📱 Telefon raqamni yuborish";
@@ -607,6 +608,32 @@ namespace ExamsBot.Services.Orchestrations.Telegrams
             "yanvar", "fevral", "mart", "aprel", "may", "iyun",
             "iyul", "avgust", "sentabr", "oktabr", "noyabr", "dekabr"
         };
+
+        // Leads
+        public const string AskLeadInterest =
+            "Qaysi kurs yoki fanga yozilmoqchisiz? Bitta xabarda yozib yuboring.\n\n" +
+            "Masalan: Matematika, 9-sinf, kechki guruh";
+
+        public const string LeadInterestTooLong = "Matn 500 belgidan oshmasligi kerak. Qisqartirib, qayta yuboring.";
+
+        public const string LeadCreated =
+            "Arizangiz qabul qilindi ✅\n\nAdministratsiya tez orada siz bilan bog'lanadi.";
+
+        public const string LeadAlreadyOpen =
+            "Sizning arizangiz allaqachon qabul qilingan. Administratsiya siz bilan bog'lanadi.";
+
+        public static string NewLeadNotification(
+            string fullName,
+            TelegramUserRole role,
+            string phoneNumber,
+            string interest)
+        {
+            return "🔔 Yangi ariza (lid)\n\n" +
+                $"👤 {fullName} ({RoleName(role)})\n" +
+                $"📞 {phoneNumber}\n" +
+                $"📝 {interest}\n\n" +
+                "Holatini veb-paneldagi «Lidlar» bo'limida yuriting.";
+        }
 
         // Appeals
         public const string Administration = "Administratsiya";

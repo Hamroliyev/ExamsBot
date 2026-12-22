@@ -34,8 +34,11 @@ namespace ExamsBot.Pages
 
         public async Task<IActionResult> OnPostRoleAsync(Guid userId, TelegramUserRole newRole)
         {
-            bool isChanged = await this.adminPanelOrchestrationService
-                .ChangeUserRoleAsync(userId, newRole);
+            // A value that could not be read (an unknown role) leaves newRole at its default,
+            // so it must be refused here instead of turning the user into a student
+            bool isChanged = ModelState.IsValid
+                && await this.adminPanelOrchestrationService
+                    .ChangeUserRoleAsync(userId, newRole);
 
             Report(
                 isChanged,

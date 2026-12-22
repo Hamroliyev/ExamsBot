@@ -14,6 +14,7 @@ using ExamsBot.Models.Attendances;
 using ExamsBot.Models.Exams;
 using ExamsBot.Models.Groups;
 using ExamsBot.Models.GroupStudents;
+using ExamsBot.Models.Leads;
 using ExamsBot.Models.Payments;
 using ExamsBot.Models.Results;
 using ExamsBot.Models.TelegramUsers;
@@ -23,6 +24,7 @@ using ExamsBot.Services.Processings.Appeals;
 using ExamsBot.Services.Processings.Attendances;
 using ExamsBot.Services.Processings.Exams;
 using ExamsBot.Services.Processings.Groups;
+using ExamsBot.Services.Processings.Leads;
 using ExamsBot.Services.Processings.ParentStudentRelationships;
 using ExamsBot.Services.Processings.Payments;
 using ExamsBot.Services.Processings.Results;
@@ -36,6 +38,11 @@ namespace ExamsBot.Services.Orchestrations.AdminPanels
         private const int MaxAppealTextLength = 2000;
         private const int MaxListedAppeals = 200;
         private const int MaxListedExams = 200;
+        private const int MaxListedLeads = 500;
+        private const int MaxLeadNameLength = 200;
+        private const int MaxLeadPhoneLength = 30;
+        private const int MaxLeadInterestLength = 500;
+        private const int MaxLeadNoteLength = 1000;
 
         private readonly ITelegramService telegramService;
         private readonly ITelegramUserProcessingService telegramUserProcessingService;
@@ -45,6 +52,7 @@ namespace ExamsBot.Services.Orchestrations.AdminPanels
         private readonly IAttendanceProcessingService attendanceProcessingService;
         private readonly IPaymentProcessingService paymentProcessingService;
         private readonly IAppealProcessingService appealProcessingService;
+        private readonly ILeadProcessingService leadProcessingService;
 
         private readonly IParentStudentRelationshipProcessingService
             parentStudentRelationshipProcessingService;
@@ -60,6 +68,7 @@ namespace ExamsBot.Services.Orchestrations.AdminPanels
             IAttendanceProcessingService attendanceProcessingService,
             IPaymentProcessingService paymentProcessingService,
             IAppealProcessingService appealProcessingService,
+            ILeadProcessingService leadProcessingService,
             IParentStudentRelationshipProcessingService parentStudentRelationshipProcessingService,
             ILoggingBroker loggingBroker)
         {
@@ -71,6 +80,7 @@ namespace ExamsBot.Services.Orchestrations.AdminPanels
             this.attendanceProcessingService = attendanceProcessingService;
             this.paymentProcessingService = paymentProcessingService;
             this.appealProcessingService = appealProcessingService;
+            this.leadProcessingService = leadProcessingService;
 
             this.parentStudentRelationshipProcessingService =
                 parentStudentRelationshipProcessingService;
@@ -110,6 +120,9 @@ namespace ExamsBot.Services.Orchestrations.AdminPanels
 
                 OpenAppealCount = await this.appealProcessingService.RetrieveAllAppeals()
                     .CountAsync(appeal => appeal.Status == AppealStatus.Open),
+
+                NewLeadCount = await this.leadProcessingService.RetrieveAllLeads()
+                    .CountAsync(lead => lead.Status == LeadStatus.New),
 
                 Month = month,
                 Expected = ledger.Sum(row => row.Group.MonthlyFee),
@@ -512,6 +525,82 @@ namespace ExamsBot.Services.Orchestrations.AdminPanels
             }
 
             return true;
+        }
+
+        // ------------------------------------------------------------------ leads
+
+        public async ValueTask<List<LeadRow>> RetrieveLeadsAsync(LeadStatus? status)
+        {
+            IQueryable<Lead> leads = this.leadProcessingService.RetrieveAllLeads();
+
+            if (status is not null)
+            {
+                leads = leads.Where(lead => lead.Status == status);
+            }
+
+            List<Lead> listed = await leads
+                .OrderByDescending(lead => lead.CreatedAt)
+                .Take(MaxListedLeads)
+                .ToListAsync();
+
+            Dictionary<Guid, TelegramUser> handlersById = await RetrieveUsersByIdAsync(listed
+                .Where(lead => lead.HandledById is not null)
+                .Select(lead => lead.HandledById.Value));
+
+            return listed
+                .Select(lead => new LeadRow
+                {
+                    LeadId = lead.LeadId,
+                    FullName = lead.FullName,
+                    PhoneNumber = lead.PhoneNumber,
+                    Interest = lead.Interest,
+                    Source = lead.Source,
+                    Status = lead.Status,
+                    Note = lead.Note,
+                    CreatedAt = lead.CreatedAt,
+
+                    HandledByName = lead.HandledById is null
+                        ? null
+                        : handlersById.GetValueOrDefault(lead.HandledById.Value)?.FullName
+                })
+                .ToList();
+        }
+
+        // A lead an admin types in after a call or a visit
+        public async ValueTask<bool> AddLeadAsync(string fullName, string phoneNumber, string interest)
+        {
+            bool isValid = !string.IsNullOrWhiteSpace(fullName)
+                && !string.IsNullOrWhiteSpace(phoneNumber)
+                && fullName.Trim().Length <= MaxLeadNameLength
+                && phoneNumber.Trim().Length <= MaxLeadPhoneLength
+                && (interest ?? string.Empty).Trim().Length <= MaxLeadInterestLength;
+
+            if (!isValid)
+            {
+                return false;
+            }
+
+            await this.leadProcessingService.CreateLeadAsync(
+                fullName,
+                phoneNumber,
+                interest,
+                source: LeadSource.Manual,
+                telegramUserId: null);
+
+            return true;
+        }
+
+        public async ValueTask<bool> UpdateLeadAsync(
+            Guid adminId,
+            Guid leadId,
+            LeadStatus status,
+            string note)
+        {
+            bool isValid = Enum.IsDefined(status)
+                && (note ?? string.Empty).Trim().Length <= MaxLeadNoteLength;
+
+            return isValid
+                && await this.leadProcessingService.UpdateLeadAsync(leadId, status, note, adminId);
         }
 
         // ------------------------------------------------------------------ helpers

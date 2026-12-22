@@ -29,13 +29,14 @@ namespace ExamsBot.Services.Orchestrations.Telegrams
                     rows.Add(Row(BotTexts.SubmitAnswersButton));
                     rows.Add(Row(BotTexts.MyResultsButton, BotTexts.JoinGroupButton));
                     rows.Add(Row(BotTexts.MyAttendanceButton, BotTexts.MyPaymentsButton));
-                    rows.Add(Row(BotTexts.ParentCodeButton));
+                    rows.Add(Row(BotTexts.ParentCodeButton, BotTexts.EnrollButton));
                     rows.Add(Row(BotTexts.WriteAppealButton, BotTexts.MyAppealsButton));
                     break;
 
                 case TelegramUserRole.Parent:
                     rows.Add(Row(BotTexts.MyChildrenButton, BotTexts.AddChildButton));
                     rows.Add(Row(BotTexts.WriteAppealButton, BotTexts.MyAppealsButton));
+                    rows.Add(Row(BotTexts.EnrollButton));
                     break;
             }
 

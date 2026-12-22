@@ -7,6 +7,7 @@ using System.Collections.Generic;
 using System.Threading.Tasks;
 using ExamsBot.Models.AdminPanels;
 using ExamsBot.Models.Appeals;
+using ExamsBot.Models.Leads;
 using ExamsBot.Models.TelegramUsers;
 
 namespace ExamsBot.Services.Orchestrations.AdminPanels
@@ -47,5 +48,9 @@ namespace ExamsBot.Services.Orchestrations.AdminPanels
         ValueTask<AppealRow> RetrieveAppealAsync(Guid appealId);
         ValueTask<bool> AnswerAppealAsync(Guid adminId, Guid appealId, string answerText);
         ValueTask<bool> CloseAppealAsync(Guid adminId, Guid appealId);
+
+        ValueTask<List<LeadRow>> RetrieveLeadsAsync(LeadStatus? status);
+        ValueTask<bool> AddLeadAsync(string fullName, string phoneNumber, string interest);
+        ValueTask<bool> UpdateLeadAsync(Guid adminId, Guid leadId, LeadStatus status, string note);
     }
 }

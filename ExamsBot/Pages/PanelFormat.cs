@@ -5,6 +5,7 @@
 using System;
 using System.Globalization;
 using ExamsBot.Models.Appeals;
+using ExamsBot.Models.Leads;
 using ExamsBot.Models.TelegramUsers;
 using ExamsBot.Services.Orchestrations.Telegrams;
 
@@ -45,6 +46,17 @@ namespace ExamsBot.Pages
             AppealStatus.Closed => "badge badge-muted",
             _ => "badge badge-warn"
         };
+
+        public static string LeadStatusName(LeadStatus status) => status switch
+        {
+            LeadStatus.Contacted => "Bog'lanildi",
+            LeadStatus.Enrolled => "O'qishga kirdi",
+            LeadStatus.Rejected => "Rad etildi",
+            _ => "Yangi"
+        };
+
+        public static string LeadSourceName(LeadSource source) =>
+            source == LeadSource.Bot ? "Bot" : "Qo'lda kiritilgan";
 
         public static string MonthParameter(DateTime month) =>
             month.ToString(MonthParameterFormat, CultureInfo.InvariantCulture);

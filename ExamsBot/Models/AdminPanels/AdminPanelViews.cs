@@ -5,6 +5,7 @@
 using System;
 using System.Collections.Generic;
 using ExamsBot.Models.Appeals;
+using ExamsBot.Models.Leads;
 using ExamsBot.Models.Payments;
 using ExamsBot.Models.TelegramUsers;
 
@@ -22,6 +23,7 @@ namespace ExamsBot.Models.AdminPanels
         public int OpenExamCount { get; set; }
         public int ResultCount { get; set; }
         public int OpenAppealCount { get; set; }
+        public int NewLeadCount { get; set; }
         public DateTime Month { get; set; }
         public decimal Expected { get; set; }
         public decimal Collected { get; set; }
@@ -123,6 +125,19 @@ namespace ExamsBot.Models.AdminPanels
         public decimal Expected { get; set; }
         public decimal Collected { get; set; }
         public decimal Debt { get; set; }
+    }
+
+    public class LeadRow
+    {
+        public Guid LeadId { get; set; }
+        public string FullName { get; set; }
+        public string PhoneNumber { get; set; }
+        public string Interest { get; set; }
+        public LeadSource Source { get; set; }
+        public LeadStatus Status { get; set; }
+        public string Note { get; set; }
+        public string HandledByName { get; set; }
+        public DateTime CreatedAt { get; set; }
     }
 
     public class AppealRow

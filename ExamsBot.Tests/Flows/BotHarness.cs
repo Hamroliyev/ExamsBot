@@ -15,6 +15,7 @@ using ExamsBot.Services.Foundations.Appeals;
 using ExamsBot.Services.Foundations.Attendances;
 using ExamsBot.Services.Foundations.Exams;
 using ExamsBot.Services.Foundations.Groups;
+using ExamsBot.Services.Foundations.Leads;
 using ExamsBot.Services.Foundations.LoginCodes;
 using ExamsBot.Services.Foundations.ParentStudentRelationships;
 using ExamsBot.Services.Foundations.Payments;
@@ -28,6 +29,7 @@ using ExamsBot.Services.Processings.Appeals;
 using ExamsBot.Services.Processings.Attendances;
 using ExamsBot.Services.Processings.Exams;
 using ExamsBot.Services.Processings.Groups;
+using ExamsBot.Services.Processings.Leads;
 using ExamsBot.Services.Processings.ParentStudentRelationships;
 using ExamsBot.Services.Processings.Payments;
 using ExamsBot.Services.Processings.Results;
@@ -264,6 +266,8 @@ namespace ExamsBot.Tests.Flows
                     new AttendanceService(storageBroker, dateTimeBroker, loggingBroker)),
                 new PaymentProcessingService(
                     new PaymentService(storageBroker, dateTimeBroker, loggingBroker)),
+                new LeadProcessingService(
+                    new LeadService(storageBroker, dateTimeBroker, loggingBroker)),
                 this.loginCodeService,
                 loggingBroker,
                 this.configuration);
