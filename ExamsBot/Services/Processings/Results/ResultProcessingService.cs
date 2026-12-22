@@ -51,8 +51,9 @@ namespace ExamsBot.Services.Processings.Results
 
             result.CorrectCount = correctCount;
             result.WrongCount = wrongCount;
-            result.Score = (decimal)correctCount / (correctCount + wrongCount) * 100;
-            result.Grade = CalculateGrade(result.Score);
+            int total = correctCount + wrongCount;
+            result.ScorePercentage = total > 0 ? (decimal)correctCount / total * 100 : 0;
+            result.Grade = CalculateGrade(result.ScorePercentage);
 
             return await this.resultService.ModifyResultAsync(result);
         }
