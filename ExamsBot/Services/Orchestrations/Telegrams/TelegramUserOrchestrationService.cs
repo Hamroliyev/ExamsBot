@@ -8,6 +8,7 @@ using ExamsBot.Services.Foundations.Telegrams;
 using ExamsBot.Services.Foundations.TelegramUsers;
 using ExamsBot.Services.Processings.Exams;
 using ExamsBot.Services.Processings.Telegrams;
+using Microsoft.Extensions.Configuration;
 using System.Threading.Tasks;
 using Telegram.Bot.Types.ReplyMarkups;
 
@@ -20,6 +21,7 @@ namespace ExamsBot.Services.Orchestrations.Telegrams
         private readonly ITelegramUserService telegramUserService;
         private readonly IExamProcessingService examProcessingService;
         private readonly IExamService examService;
+        private readonly long adminTelegramId;
 
         private const string startCommand = "/start";
         private const string speakCommand = "Speak...";
@@ -31,13 +33,15 @@ namespace ExamsBot.Services.Orchestrations.Telegrams
             ITelegramService telegramService,
             ITelegramUserService telegramUserService,
             IExamProcessingService examProcessingService,
-            IExamService examService)
+            IExamService examService,
+            IConfiguration configuration)
         {
             this.telegramUserProcessingService = telegramUserProcessingService;
             this.telegramService = telegramService;
             this.telegramUserService = telegramUserService;
             this.examProcessingService = examProcessingService;
             this.examService = examService;
+            this.adminTelegramId = configuration.GetSection("AdminTelegramIds").Get<long[]>()?[0] ?? 0;
         }
 
         public async ValueTask<TelegramUserMessage> ProcessTelegramUserAsync(

@@ -33,19 +33,32 @@ namespace ExamsBot.Services.Foundations.Telegrams
             Update update, 
             Func<TelegramUserMessage, ValueTask> eventHandler)
         {
-            if (update.Type == UpdateType.Message)
+            if (update.Type == UpdateType.Message && update.Message != null && update.Message.From != null)
             {
                 var telegramUser = new TelegramUser
                 {
                     Id = Guid.NewGuid(),
                     TelegramId = update.Message.From.Id,
-                    Status = TelegramUserStatus.Student
+                    FirstName = update.Message.From.FirstName ?? string.Empty,
+                    LastName = update.Message.From.LastName,
+                    Username = update.Message.From.Username,
+                    Role = TelegramUserRole.Student,
+                    CreatedAt = DateTime.UtcNow,
+                    RegisteredAt = DateTime.UtcNow,
+                    LastActive = DateTime.UtcNow
                 };
 
                 var telegramUserMessage = new TelegramUserMessage
                 {
-                    TelegramUser = telegramUser,
-                    Message = update.Message
+                    TelegramUserMessageId = Guid.NewGuid(),
+                    TelegramUserId = telegramUser.Id,
+                    MessageId = update.Message.MessageId,
+                    ChatId = update.Message.Chat.Id,
+                    MessageText = update.Message.Text,
+                    MessageType = TelegramUserMessageType.Text,
+                    Direction = MessageDirection.Incoming,
+                    CreatedDate = DateTime.UtcNow,
+                    UpdatedDate = DateTime.UtcNow
                 };
 
                 await eventHandler(telegramUserMessage);

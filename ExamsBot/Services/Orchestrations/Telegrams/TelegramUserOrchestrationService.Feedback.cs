@@ -5,7 +5,7 @@
 using ExamsBot.Models.TelegramUserMessages;
 using ExamsBot.Models.TelegramUsers;
 using System.Threading.Tasks;
-using System.Timers;
+using System;
 using Telegram.Bot.Types.ReplyMarkups;
 
 namespace ExamsBot.Services.Orchestrations.Telegrams
@@ -14,7 +14,7 @@ namespace ExamsBot.Services.Orchestrations.Telegrams
     {
         private async ValueTask<bool> FeedbackAsync(TelegramUserMessage telegramUserMessage)
         {
-            if (telegramUserMessage.Message.Text == feedbackCommand)
+            if (telegramUserMessage.MessageText == feedbackCommand)
             {
                 var markup = FeedbackMarkupEng();
 
@@ -25,7 +25,7 @@ namespace ExamsBot.Services.Orchestrations.Telegrams
 
                 return true;
             }
-            else if (telegramUserMessage.TelegramUser.Status == TelegramUserStatus.Teacher)
+            else if (telegramUserMessage.TelegramUser.Role == TelegramUserRole.Teacher)
             {
                 await SendfeedbackAcceptanceMessage(telegramUserMessage);
 
@@ -38,25 +38,21 @@ namespace ExamsBot.Services.Orchestrations.Telegrams
         private async ValueTask SendfeedbackAcceptanceMessage(TelegramUserMessage telegramUserMessage)
         {
             await this.telegramService.SendMessageAsync(
-                    userTelegramId: 949459770,
-                    $"Penguin Education 🌚\n\nYou have a recieved a review from @{telegramUserMessage.Message.Chat.Username}\n\nFeedback:\n{telegramUserMessage.Message.Text}");
+                    userTelegramId: this.adminTelegramId,
+                    $"Penguin Education 🌚\n\nYou have a recieved a review from @{telegramUserMessage.TelegramUser.Username}\n\nFeedback:\n{telegramUserMessage.MessageText}");
 
             await this.telegramService.SendMessageAsync(
                userTelegramId: telegramUserMessage.TelegramUser.TelegramId,
                "Penguin Education 🌚\n\nYour review has been accepted😁");
 
-            Timer timer = new Timer(30000);
-            timer.Elapsed += async (sender, e) =>
+            long recipientId = telegramUserMessage.TelegramUser.TelegramId;
+            _ = Task.Run(async () =>
             {
-
+                await Task.Delay(TimeSpan.FromSeconds(30));
                 await this.telegramService.SendMessageAsync(
-                   userTelegramId: telegramUserMessage.TelegramUser.TelegramId,
+                   userTelegramId: recipientId,
                    "Penguin Education administration 😎\n\nWe thank you for your feedback, have a nice day.");
-
-                timer.Stop();
-            };
-
-            timer.Start();
+            });
         }
 
         private static ReplyKeyboardMarkup FeedbackMarkupEng()
