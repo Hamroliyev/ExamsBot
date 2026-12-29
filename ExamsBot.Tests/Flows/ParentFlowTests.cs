@@ -104,12 +104,12 @@ namespace ExamsBot.Tests.Flows
             List<InlineKeyboardButton> childButtons = InlineButtons(Assert.Single(replies));
             Assert.Equal(new[] { "Sardor Studentov", "Sevara Studentova" }, childButtons.Select(b => b.Text));
 
-            // The child view is two messages: results, then attendance and payments
+            // One message holds everything about the child: results, attendance and payments
             replies = await bot.PressAsync(Parent, childButtons[0].CallbackData);
-            Assert.Equal(2, replies.Count);
-            Assert.Equal(BotTexts.ChildNoResults("Sardor Studentov"), replies[0].Text);
-            Assert.Contains("Davomat", replies[1].Text);
-            Assert.Contains("To'lovlar", replies[1].Text);
+            string childCard = Assert.Single(replies).Text;
+            Assert.StartsWith(BotTexts.ChildNoResults("Sardor Studentov"), childCard);
+            Assert.Contains("Davomat", childCard);
+            Assert.Contains("To'lovlar", childCard);
 
             // Both children are in a group that gets an exam
             await bot.SendTextAsync(Admin, BotTexts.CreateGroupButton);
@@ -130,7 +130,7 @@ namespace ExamsBot.Tests.Flows
             // Only the first child submits: the parent hears about it at once
             await bot.SendTextAsync(Child, BotTexts.SubmitAnswersButton);
             await bot.SendTextAsync(Child, testKey);
-            replies = await bot.SendTextAsync(Child, "abcdb");
+            replies = await bot.SubmitAnswersAsync(Child, "abcdb");
 
             SentMessage submitted = Assert.Single(replies, m => m.ChatId == Parent);
             Assert.Contains("Sardor Studentov", submitted.Text);
@@ -185,7 +185,7 @@ namespace ExamsBot.Tests.Flows
         {
             DateTimeOffset now = DateTimeOffset.Parse(utc);
 
-            Assert.Equal(expected, WeeklyParentReportScheduler.IsReportWindow(now));
+            Assert.Equal(expected, BotScheduler.IsReportWindow(now));
         }
 
         private static string SixDigitCode(string text) => Code(text, 6);

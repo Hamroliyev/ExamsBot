@@ -34,6 +34,27 @@ namespace ExamsBot.Services.Orchestrations.Telegrams
                 return;
             }
 
+            await BeginSubmissionAsync(user, exam);
+        }
+
+        // From the button under the "new exam" notice: there is no code to type
+        private async ValueTask StartSubmissionForExamAsync(TelegramUser user, Guid examId)
+        {
+            Exam exam = await this.examProcessingService.RetrieveExamByIdAsync(examId);
+
+            if (exam is null || !this.examProcessingService.IsOpen(exam))
+            {
+                await ResetConversationAsync(user);
+                await SendMenuAsync(user, BotTexts.ExamNoLongerOpen);
+
+                return;
+            }
+
+            await BeginSubmissionAsync(user, exam);
+        }
+
+        private async ValueTask BeginSubmissionAsync(TelegramUser user, Exam exam)
+        {
             Result existingResult = await this.resultProcessingService
                 .RetrieveResultAsync(user.Id, exam.ExamId);
 
@@ -55,20 +76,20 @@ namespace ExamsBot.Services.Orchestrations.Telegrams
                 ConversationState.SubmittingAnswers,
                 data: exam.ExamId.ToString("N"));
 
-            await SendAsync(user, BotTexts.AskAnswers(exam.ExamName, exam.QuestionCount));
+            await SendAsync(
+                user,
+                BotTexts.AskAnswers(exam.ExamName, exam.QuestionCount),
+                CancelKeyboard());
         }
 
+        // The answers are not graded yet: the student first sees them laid out by question
+        // and confirms, because an exam can be submitted only once.
         private async ValueTask ReceiveAnswersAsync(TelegramUser user, string text)
         {
-            Exam exam = Guid.TryParseExact(user.ConversationData, "N", out Guid examId)
-                ? await this.examProcessingService.RetrieveExamByIdAsync(examId)
-                : null;
+            Exam exam = await RetrieveExamBeingSubmittedAsync(user);
 
-            if (exam is null || !this.examProcessingService.IsOpen(exam))
+            if (exam is null)
             {
-                await ResetConversationAsync(user);
-                await SendMenuAsync(user, BotTexts.ExamNoLongerOpen);
-
                 return;
             }
 
@@ -78,6 +99,96 @@ namespace ExamsBot.Services.Orchestrations.Telegrams
             if (error != AnswerSheetError.None)
             {
                 await SendAsync(user, BotTexts.AnswerSheetErrorText(error, exam.QuestionCount));
+
+                return;
+            }
+
+            await SetConversationAsync(
+                user,
+                ConversationState.ConfirmingAnswers,
+                data: $"{exam.ExamId:N}{DataSeparator}{answers}");
+
+            await SendAsync(user, BotTexts.AnswersPreview(exam.ExamName, answers), InlineList(new[]
+            {
+                (BotTexts.ConfirmAnswersButton,
+                    $"{CallbackActions.ConfirmAnswers}:{CallbackActions.Confirm}"),
+
+                (BotTexts.EditAnswersButton,
+                    $"{CallbackActions.ConfirmAnswers}:{CallbackActions.Edit}")
+            }));
+        }
+
+        private async ValueTask HandleAnswerConfirmationAsync(TelegramUser user, string argument)
+        {
+            // A button of a preview that was already confirmed or replaced
+            if (user.ConversationState != ConversationState.ConfirmingAnswers)
+            {
+                await SendAsync(user, BotTexts.AnswersPreviewExpired);
+
+                return;
+            }
+
+            if (argument == CallbackActions.Confirm)
+            {
+                await ConfirmAnswersAsync(user);
+
+                return;
+            }
+
+            Exam exam = await RetrieveExamBeingSubmittedAsync(user);
+
+            if (exam is null)
+            {
+                return;
+            }
+
+            await SetConversationAsync(
+                user,
+                ConversationState.SubmittingAnswers,
+                data: exam.ExamId.ToString("N"));
+
+            await SendAsync(
+                user,
+                BotTexts.AskAnswers(exam.ExamName, exam.QuestionCount),
+                CancelKeyboard());
+        }
+
+        // The open exam of the submission in progress. When there is none any more,
+        // the submission is ended, the student is told, and null is returned.
+        private async ValueTask<Exam> RetrieveExamBeingSubmittedAsync(TelegramUser user)
+        {
+            string examIdText = (user.ConversationData ?? string.Empty).Split(DataSeparator)[0];
+
+            Exam exam = Guid.TryParseExact(examIdText, "N", out Guid examId)
+                ? await this.examProcessingService.RetrieveExamByIdAsync(examId)
+                : null;
+
+            if (exam is null || !this.examProcessingService.IsOpen(exam))
+            {
+                await ResetConversationAsync(user);
+                await SendMenuAsync(user, BotTexts.ExamNoLongerOpen);
+
+                return null;
+            }
+
+            return exam;
+        }
+
+        private async ValueTask ConfirmAnswersAsync(TelegramUser user)
+        {
+            Exam exam = await RetrieveExamBeingSubmittedAsync(user);
+
+            if (exam is null)
+            {
+                return;
+            }
+
+            string answers = user.ConversationData.Split(DataSeparator).ElementAtOrDefault(1);
+
+            if (answers is null || answers.Length != exam.QuestionCount)
+            {
+                await ResetConversationAsync(user);
+                await SendMenuAsync(user, BotTexts.AnswersPreviewExpired);
 
                 return;
             }
@@ -171,7 +282,8 @@ namespace ExamsBot.Services.Orchestrations.Telegrams
                     correctCount: result.CorrectCount,
                     totalQuestions: result.TotalQuestions,
                     score: result.ScorePercentage,
-                    wrongQuestionNumbers: wrongQuestionNumbers));
+                    wrongQuestionNumbers: wrongQuestionNumbers,
+                    teacherComment: result.TeacherComment));
             }
 
             return lines;

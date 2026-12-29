@@ -62,7 +62,7 @@
                 {
                     <tr>
                         <td class="number">@result.Rank</td>
-                        <td>@result.StudentName</td>
+                        <td><a href="/users/@result.StudentId">@result.StudentName</a></td>
                         <td>@(result.PhoneNumber ?? "—")</td>
                         <td class="number">@result.CorrectCount / @result.TotalQuestions</td>
                         <td class="number">@PanelFormat.Percent(result.ScorePercentage)</td>

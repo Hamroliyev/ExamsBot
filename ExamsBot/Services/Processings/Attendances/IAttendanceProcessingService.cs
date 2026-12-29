@@ -4,6 +4,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
 using ExamsBot.Models.Attendances;
 
@@ -11,6 +12,7 @@ namespace ExamsBot.Services.Processings.Attendances
 {
     public interface IAttendanceProcessingService
     {
+        IQueryable<Attendance> RetrieveAllAttendances();
         ValueTask<List<Attendance>> RetrieveAttendancesByLessonAsync(Guid groupId, DateTime lessonDate);
 
         // from and to are inclusive lesson dates

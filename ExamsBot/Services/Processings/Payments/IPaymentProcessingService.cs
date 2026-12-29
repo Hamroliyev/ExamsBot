@@ -4,6 +4,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
 using ExamsBot.Models.Payments;
 
@@ -18,6 +19,7 @@ namespace ExamsBot.Services.Processings.Payments
             DateTime periodMonth,
             Guid recordedById);
 
+        IQueryable<Payment> RetrieveAllPayments();
         ValueTask<List<Payment>> RetrievePaymentsByPeriodAsync(DateTime periodMonth);
         ValueTask<List<Payment>> RetrievePaymentsByStudentIdAsync(Guid studentId);
 

@@ -12,6 +12,7 @@ using ExamsBot.Models.TelegramUserMessages;
 using ExamsBot.Pages;
 using ExamsBot.Services.Foundations.Appeals;
 using ExamsBot.Services.Foundations.Attendances;
+using ExamsBot.Services.Foundations.CenterSettings;
 using ExamsBot.Services.Foundations.Exams;
 using ExamsBot.Services.Foundations.Groups;
 using ExamsBot.Services.Foundations.Leads;
@@ -27,6 +28,7 @@ using ExamsBot.Services.Orchestrations.AdminPanels;
 using ExamsBot.Services.Orchestrations.Telegrams;
 using ExamsBot.Services.Processings.Appeals;
 using ExamsBot.Services.Processings.Attendances;
+using ExamsBot.Services.Processings.CenterSettings;
 using ExamsBot.Services.Processings.Exams;
 using ExamsBot.Services.Processings.Groups;
 using ExamsBot.Services.Processings.Leads;
@@ -55,6 +57,9 @@ var app = builder.Build();
 MigrateDatabase(app);
 RegisterEventListeners(app);
 UseAdminPanel(app);
+
+// Not awaited on purpose: the bot must start serving people even when Telegram is slow to answer this
+_ = ConfigureBotProfileAsync(app);
 
 await app.RunAsync();
 
@@ -87,6 +92,7 @@ static void AddFoundationServices(WebApplicationBuilder builder)
     builder.Services.AddScoped<IAttendanceService, AttendanceService>();
     builder.Services.AddScoped<IPaymentService, PaymentService>();
     builder.Services.AddScoped<ILeadService, LeadService>();
+    builder.Services.AddScoped<ICenterSettingService, CenterSettingService>();
 
     builder.Services.AddScoped<
         IParentStudentRelationshipService,
@@ -103,6 +109,10 @@ static void AddProcessingServices(WebApplicationBuilder builder)
     builder.Services.AddScoped<IAttendanceProcessingService, AttendanceProcessingService>();
     builder.Services.AddScoped<IPaymentProcessingService, PaymentProcessingService>();
     builder.Services.AddScoped<ILeadProcessingService, LeadProcessingService>();
+
+    builder.Services.AddScoped<
+        ICenterSettingProcessingService,
+        CenterSettingProcessingService>();
 
     builder.Services.AddScoped<
         IStudentAssignmentProcessingService,
@@ -123,7 +133,7 @@ static void AddOrchestrationServices(WebApplicationBuilder builder)
         IAdminPanelOrchestrationService,
         AdminPanelOrchestrationService>();
 
-    builder.Services.AddHostedService<WeeklyParentReportScheduler>();
+    builder.Services.AddHostedService<BotScheduler>();
 }
 
 // The web panel: Razor Pages behind a cookie that only a code from the bot can create.
@@ -194,6 +204,28 @@ static void RegisterEventListeners(WebApplication app)
             await TryReportErrorAsync(telegramService, loggingBroker, telegramUserMessage);
         }
     });
+}
+
+// The bot's description and "/" menu in Telegram. Not vital: if Telegram refuses,
+// the bot still works, so a failure is only logged.
+static async ValueTask ConfigureBotProfileAsync(WebApplication app)
+{
+    try
+    {
+        await app.Services.GetRequiredService<ITelegramService>().ConfigureBotProfileAsync(
+            description: BotTexts.BotDescription,
+            shortDescription: BotTexts.BotShortDescription,
+            commands: new[]
+            {
+                ("start", BotTexts.StartCommandDescription),
+                ("help", BotTexts.HelpCommandDescription),
+                ("cancel", BotTexts.CancelCommandDescription)
+            });
+    }
+    catch (Exception exception)
+    {
+        app.Services.GetRequiredService<ILoggingBroker>().LogError(exception);
+    }
 }
 
 static async ValueTask TryReportErrorAsync(

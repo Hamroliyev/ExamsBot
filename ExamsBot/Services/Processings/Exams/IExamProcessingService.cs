@@ -19,6 +19,12 @@ namespace ExamsBot.Services.Processings.Exams
         ValueTask<Exam> RetrieveExamByIdAsync(Guid examId);
         ValueTask<Exam> RetrieveOpenExamByTestKeyAsync(string testKey);
         ValueTask<Exam> CloseExamAsync(Guid examId);
+
+        // deadline is UTC; null removes it
+        ValueTask<Exam> SetDeadlineAsync(Guid examId, DateTime? deadline);
+
+        // Exams still published although their deadline has passed
+        ValueTask<List<Exam>> RetrieveExpiredExamsAsync(DateTime utcNow);
         bool IsOpen(Exam exam);
     }
 }

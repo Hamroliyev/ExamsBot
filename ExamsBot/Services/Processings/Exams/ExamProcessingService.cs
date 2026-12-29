@@ -101,6 +101,22 @@ namespace ExamsBot.Services.Processings.Exams
             return await this.examService.ModifyExamAsync(exam);
         }
 
+        public async ValueTask<Exam> SetDeadlineAsync(Guid examId, DateTime? deadline)
+        {
+            Exam exam = await this.examService.RetrieveExamByIdAsync(examId);
+            exam.Deadline = deadline;
+            exam.UpdatedDate = DateTime.UtcNow;
+
+            return await this.examService.ModifyExamAsync(exam);
+        }
+
+        public async ValueTask<List<Exam>> RetrieveExpiredExamsAsync(DateTime utcNow) =>
+            await this.examService.RetrieveAllExams()
+                .Where(exam => exam.Status == ExamStatus.Published
+                    && exam.Deadline != null
+                    && exam.Deadline <= utcNow)
+                .ToListAsync();
+
         public bool IsOpen(Exam exam) =>
             exam.Status == ExamStatus.Published
                 && exam.IsKeyActive

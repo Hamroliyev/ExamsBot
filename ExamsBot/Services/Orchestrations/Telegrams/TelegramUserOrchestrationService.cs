@@ -12,6 +12,7 @@ using ExamsBot.Services.Foundations.LoginCodes;
 using ExamsBot.Services.Foundations.Telegrams;
 using ExamsBot.Services.Processings.Appeals;
 using ExamsBot.Services.Processings.Attendances;
+using ExamsBot.Services.Processings.CenterSettings;
 using ExamsBot.Services.Processings.Exams;
 using ExamsBot.Services.Processings.Groups;
 using ExamsBot.Services.Processings.Leads;
@@ -45,6 +46,7 @@ namespace ExamsBot.Services.Orchestrations.Telegrams
         private readonly IAttendanceProcessingService attendanceProcessingService;
         private readonly IPaymentProcessingService paymentProcessingService;
         private readonly ILeadProcessingService leadProcessingService;
+        private readonly ICenterSettingProcessingService centerSettingProcessingService;
         private readonly ILoginCodeService loginCodeService;
         private readonly ILoggingBroker loggingBroker;
         private readonly string adminPanelUrl;
@@ -62,6 +64,7 @@ namespace ExamsBot.Services.Orchestrations.Telegrams
             IAttendanceProcessingService attendanceProcessingService,
             IPaymentProcessingService paymentProcessingService,
             ILeadProcessingService leadProcessingService,
+            ICenterSettingProcessingService centerSettingProcessingService,
             ILoginCodeService loginCodeService,
             ILoggingBroker loggingBroker,
             IConfiguration configuration)
@@ -80,6 +83,7 @@ namespace ExamsBot.Services.Orchestrations.Telegrams
             this.attendanceProcessingService = attendanceProcessingService;
             this.paymentProcessingService = paymentProcessingService;
             this.leadProcessingService = leadProcessingService;
+            this.centerSettingProcessingService = centerSettingProcessingService;
             this.loginCodeService = loginCodeService;
             this.loggingBroker = loggingBroker;
             this.adminPanelUrl = configuration["AdminPanel:Url"];
@@ -125,12 +129,11 @@ namespace ExamsBot.Services.Orchestrations.Telegrams
 
             string text = telegramUserMessage.MessageText.Trim();
 
-            if (text == StartCommand || text.StartsWith(StartCommand + " "))
+            if (TryGetStartPayload(text, out string startPayload))
             {
-                await ResetConversationAsync(user);
-                await SendMenuAsync(user, BotTexts.MenuTitle);
+                await HandleStartAsync(user, startPayload);
             }
-            else if (text == BotTexts.CancelButton)
+            else if (text == BotTexts.CancelButton || text == CancelCommand)
             {
                 await ResetConversationAsync(user);
                 await SendMenuAsync(user, BotTexts.Cancelled);
@@ -161,9 +164,24 @@ namespace ExamsBot.Services.Orchestrations.Telegrams
 
             switch (text)
             {
+                case BotTexts.MoreButton:
+                    await ShowMoreMenuAsync(user);
+                    return true;
+
+                case BotTexts.BackToMainButton:
+                case MenuCommand:
+                    await ResetConversationAsync(user);
+                    await SendMenuAsync(user, BotTexts.MenuTitle);
+                    return true;
+
+                case BotTexts.HelpButton:
+                case HelpCommand:
+                    await ShowHelpAsync(user);
+                    return true;
+
                 case BotTexts.ContactButton:
                     await ResetConversationAsync(user);
-                    await SendMenuAsync(user, BotTexts.Contact);
+                    await ShowContactAsync(user);
                     return true;
 
                 case BotTexts.SubmitAnswersButton when isStudent:
@@ -235,6 +253,10 @@ namespace ExamsBot.Services.Orchestrations.Telegrams
                     await ShowWebPanelLoginAsync(user);
                     return true;
 
+                case BotTexts.AnnouncementButton when isStaff:
+                    await StartAnnouncementAsync(user);
+                    return true;
+
                 case BotTexts.CreateExamButton when isStaff:
                     await StartExamCreationAsync(user);
                     return true;
@@ -283,7 +305,20 @@ namespace ExamsBot.Services.Orchestrations.Telegrams
                     await ReceiveExamAnswerKeyAsync(user, text);
                     break;
 
+                case ConversationState.RenamingGroup:
+                    await RenameGroupFromTextAsync(user, text);
+                    break;
+
+                case ConversationState.WritingResultComment:
+                    await SaveResultCommentAsync(user, text);
+                    break;
+
+                case ConversationState.WritingAnnouncement:
+                    await SendAnnouncementAsync(user, text);
+                    break;
+
                 case ConversationState.CreatingExamGroup:
+                case ConversationState.RemovingGroupStudent:
                 case ConversationState.MarkingAttendance:
                 case ConversationState.PaymentChoosingStudent:
                 case ConversationState.PaymentChoosingPeriod:
@@ -302,7 +337,9 @@ namespace ExamsBot.Services.Orchestrations.Telegrams
                     await ReceiveExamCodeAsync(user, text);
                     break;
 
+                // Typing again while the preview is shown simply replaces the answers
                 case ConversationState.SubmittingAnswers:
+                case ConversationState.ConfirmingAnswers:
                     await ReceiveAnswersAsync(user, text);
                     break;
 
@@ -359,7 +396,26 @@ namespace ExamsBot.Services.Orchestrations.Telegrams
                 if (user.Role == TelegramUserRole.Parent &&
                     Guid.TryParseExact(argument, "N", out Guid studentId))
                 {
-                    await ShowChildResultsAsync(user, studentId);
+                    await ShowChildCardAsync(user, studentId);
+                }
+
+                return;
+            }
+
+            if (action == CallbackActions.SubmitExam || action == CallbackActions.ConfirmAnswers)
+            {
+                if (user.Role != TelegramUserRole.Student)
+                {
+                    return;
+                }
+
+                if (action == CallbackActions.ConfirmAnswers)
+                {
+                    await HandleAnswerConfirmationAsync(user, argument);
+                }
+                else if (Guid.TryParseExact(argument, "N", out Guid examId))
+                {
+                    await StartSubmissionForExamAsync(user, examId);
                 }
 
                 return;
@@ -400,6 +456,27 @@ namespace ExamsBot.Services.Orchestrations.Telegrams
                 return;
             }
 
+            if (action == CallbackActions.SetExamDeadline)
+            {
+                await SetExamDeadlineAsync(user, argument);
+
+                return;
+            }
+
+            if (action == CallbackActions.AnnouncementGroup)
+            {
+                await SelectAnnouncementGroupAsync(user, argument);
+
+                return;
+            }
+
+            if (action == CallbackActions.AttendanceYesterday && argument == CallbackActions.Confirm)
+            {
+                await ShowAttendanceGroupsAsync(user, isYesterday: true);
+
+                return;
+            }
+
             if (action == CallbackActions.SelectExamGroup)
             {
                 await CreateExamForSelectedGroupAsync(user, argument);
@@ -430,6 +507,18 @@ namespace ExamsBot.Services.Orchestrations.Telegrams
                     await CloseExamAsync(user, id);
                     break;
 
+                case CallbackActions.ExamNonSubmitters:
+                    await ShowExamNonSubmittersAsync(user, id);
+                    break;
+
+                case CallbackActions.RemindExam:
+                    await RemindExamNonSubmittersAsync(user, id);
+                    break;
+
+                case CallbackActions.ExamQuestionAnalysis:
+                    await ShowExamQuestionAnalysisAsync(user, id);
+                    break;
+
                 case CallbackActions.Appeal:
                     await ShowAppealCardAsync(user, id);
                     break;
@@ -444,6 +533,34 @@ namespace ExamsBot.Services.Orchestrations.Telegrams
 
                 case CallbackActions.AttendanceGroup:
                     await OpenAttendanceSheetAsync(user, id);
+                    break;
+
+                case CallbackActions.AttendanceYesterday:
+                    await OpenAttendanceSheetAsync(user, id, isYesterday: true);
+                    break;
+
+                case CallbackActions.ResultsToComment:
+                    await ShowResultsToCommentAsync(user, id);
+                    break;
+
+                case CallbackActions.CommentResult:
+                    await StartCommentingResultAsync(user, id);
+                    break;
+
+                case CallbackActions.ExamDeadline:
+                    await ShowExamDeadlineOptionsAsync(user, id);
+                    break;
+
+                case CallbackActions.RenameGroup:
+                    await StartRenamingGroupAsync(user, id);
+                    break;
+
+                case CallbackActions.GroupStudentsToRemove:
+                    await ShowGroupStudentsToRemoveAsync(user, id);
+                    break;
+
+                case CallbackActions.RemoveGroupStudent:
+                    await RemoveGroupStudentAsync(user, id);
                     break;
 
                 case CallbackActions.ToggleAttendance:
@@ -552,6 +669,22 @@ namespace ExamsBot.Services.Orchestrations.Telegrams
             public const string ToggleAttendance = "att";
             public const string SaveAttendance = "ats";
             public const string Confirm = "ok";
+            public const string Edit = "edit";
+            public const string SubmitExam = "sx";
+            public const string ExamDeadline = "edl";
+            public const string ResultsToComment = "ecm";
+            public const string CommentResult = "ecr";
+            public const string SetExamDeadline = "eds";
+            public const string AnnouncementGroup = "ang";
+            public const string AllGroups = "all";
+            public const string AttendanceYesterday = "aty";
+            public const string RenameGroup = "gn";
+            public const string GroupStudentsToRemove = "gr";
+            public const string RemoveGroupStudent = "grs";
+            public const string ExamNonSubmitters = "en";
+            public const string RemindExam = "em";
+            public const string ExamQuestionAnalysis = "eq";
+            public const string ConfirmAnswers = "sc";
             public const string Payment = "p";
             public const string PaymentAdd = "add";
             public const string PaymentDebtors = "debt";

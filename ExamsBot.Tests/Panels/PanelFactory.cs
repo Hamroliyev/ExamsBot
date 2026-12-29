@@ -23,6 +23,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Telegram.Bot.Types;
 using Telegram.Bot.Types.Enums;
+using Telegram.Bot.Types.ReplyMarkups;
 using Xunit;
 
 namespace ExamsBot.Tests.Panels
@@ -57,9 +58,9 @@ namespace ExamsBot.Tests.Panels
                 services.RemoveAll<ITelegramBroker>();
                 services.AddSingleton<ITelegramBroker>(this.telegramBroker);
 
-                // The weekly report must not send messages in the middle of a test
+                // Scheduled tasks must not send messages in the middle of a test
                 ServiceDescriptor scheduler = services.Single(descriptor =>
-                    descriptor.ImplementationType == typeof(WeeklyParentReportScheduler));
+                    descriptor.ImplementationType == typeof(BotScheduler));
 
                 services.Remove(scheduler);
             });
@@ -81,6 +82,19 @@ namespace ExamsBot.Tests.Panels
                     Message = CreateMessage(telegramId, message => message.Text = "buttons")
                 }
             });
+
+        public FakeTelegramBroker TelegramBroker => this.telegramBroker;
+
+        // Sends the answers, then presses "confirm" under the preview the bot shows
+        public async Task<List<SentMessage>> SubmitAnswersAsync(long telegramId, string answers)
+        {
+            List<SentMessage> preview = await SendTextAsync(telegramId, answers);
+
+            var buttons = (InlineKeyboardMarkup)preview.Single().ReplyMarkup;
+            string confirm = buttons.InlineKeyboard.First().First().CallbackData;
+
+            return await PressAsync(telegramId, confirm);
+        }
 
         public async Task RegisterAsync(
             long telegramId,

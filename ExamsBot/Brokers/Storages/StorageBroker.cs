@@ -9,6 +9,7 @@ using ExamsBot.Models.Admin;
 using ExamsBot.Models.Appeals;
 using ExamsBot.Models.Assignments;
 using ExamsBot.Models.Attendances;
+using ExamsBot.Models.CenterSettings;
 using ExamsBot.Models.Exams;
 using ExamsBot.Models.Groups;
 using ExamsBot.Models.GroupStudents;
@@ -103,6 +104,18 @@ namespace ExamsBot.Brokers.Storages
             AddAttendanceConfigurations(modelBuilder);
             AddPaymentConfigurations(modelBuilder);
             AddLeadConfigurations(modelBuilder);
+            AddCenterSettingConfigurations(modelBuilder);
+        }
+
+        private static void AddCenterSettingConfigurations(ModelBuilder modelBuilder)
+        {
+            modelBuilder.Entity<CenterSetting>(entity =>
+            {
+                entity.HasKey(s => s.CenterSettingId);
+
+                entity.HasIndex(s => s.Key)
+                    .IsUnique();
+            });
         }
 
         private static void AddLeadConfigurations(ModelBuilder modelBuilder)

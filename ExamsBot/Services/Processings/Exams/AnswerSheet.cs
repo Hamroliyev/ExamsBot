@@ -29,6 +29,17 @@ namespace ExamsBot.Services.Processings.Exams
         public List<int> WrongQuestionNumbers { get; set; } = new List<int>();
     }
 
+    // How a class did on one question of an exam
+    public class QuestionStat
+    {
+        public int Number { get; set; }
+        public char CorrectAnswer { get; set; }
+        public int CorrectCount { get; set; }
+
+        // The wrong answer most students chose; null when nobody chose a wrong letter
+        public char? MostCommonWrongAnswer { get; set; }
+    }
+
     /// <summary>
     /// Parses and scores multiple-choice answers.
     /// Accepted input: "abcd...", "a b c d", "1a2b3c", "1-a 2-b", "1.a, 2.b".
@@ -121,6 +132,43 @@ namespace ExamsBot.Services.Processings.Exams
                 : Math.Round((decimal)score.CorrectCount / score.TotalQuestions * 100, 2);
 
             return score;
+        }
+
+        // One entry per question, in question order
+        public static List<QuestionStat> AnalyzeQuestions(
+            string answerKey,
+            IEnumerable<string> studentAnswerSheets)
+        {
+            List<string> sheets = studentAnswerSheets
+                .Select(sheet => (sheet ?? string.Empty).PadRight(answerKey.Length, Unanswered))
+                .ToList();
+
+            var stats = new List<QuestionStat>();
+
+            for (int index = 0; index < answerKey.Length; index++)
+            {
+                char correctAnswer = answerKey[index];
+                List<char> given = sheets.Select(sheet => sheet[index]).ToList();
+
+                // Ties go to the earlier letter, so the result does not depend on who submitted first
+                char? mostCommonWrongAnswer = given
+                    .Where(answer => answer != correctAnswer && answer != Unanswered)
+                    .GroupBy(answer => answer)
+                    .OrderByDescending(group => group.Count())
+                    .ThenBy(group => group.Key)
+                    .Select(group => (char?)group.Key)
+                    .FirstOrDefault();
+
+                stats.Add(new QuestionStat
+                {
+                    Number = index + 1,
+                    CorrectAnswer = correctAnswer,
+                    CorrectCount = given.Count(answer => answer == correctAnswer),
+                    MostCommonWrongAnswer = mostCommonWrongAnswer
+                });
+            }
+
+            return stats;
         }
 
         private static AnswerSheetError TryParse(string input, out string answers, out bool isNumbered)

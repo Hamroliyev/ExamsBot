@@ -32,8 +32,8 @@ namespace ExamsBot.Tests.Panels
             await factory.RegisterAsync(Parent, "+998905000005", "Dilnoza Parentova", BotTexts.RoleParentButton);
 
             // Students and parents have the button; staff do not
-            Assert.Contains(BotTexts.EnrollButton, ButtonLabels((await factory.SendTextAsync(Sardor, "/start")).Single()));
-            Assert.Contains(BotTexts.EnrollButton, ButtonLabels((await factory.SendTextAsync(Parent, "/start")).Single()));
+            Assert.Contains(BotTexts.EnrollButton, ButtonLabels((await factory.SendTextAsync(Sardor, BotTexts.MoreButton)).Single()));
+            Assert.Contains(BotTexts.EnrollButton, ButtonLabels((await factory.SendTextAsync(Parent, BotTexts.MoreButton)).Single()));
 
             List<SentMessage> replies = await factory.SendTextAsync(PanelFactory.Admin, BotTexts.EnrollButton);
             Assert.Equal(BotTexts.UnknownCommand, replies.Single().Text);

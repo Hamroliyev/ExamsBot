@@ -11,8 +11,13 @@ namespace ExamsBot.Models.TelegramUsers
     {
         None = 0,
 
+        // Not registered yet: an invitation link was opened and waits for registration to finish
+        PendingStart = 5,
+
         // Teacher: creating a group
         CreatingGroupName = 10,
+        RenamingGroup = 11,
+        RemovingGroupStudent = 12,
 
         // Teacher: creating an exam
         CreatingExamName = 20,
@@ -22,6 +27,7 @@ namespace ExamsBot.Models.TelegramUsers
         // Student: submitting answers
         SubmittingExamCode = 30,
         SubmittingAnswers = 31,
+        ConfirmingAnswers = 32,
 
         // Student: joining a group
         JoiningGroupCode = 40,
@@ -46,6 +52,12 @@ namespace ExamsBot.Models.TelegramUsers
         MarkingAttendance = 90,
 
         // Student or parent: asking to be enrolled in a course
-        WritingLeadInterest = 100
+        WritingLeadInterest = 100,
+
+        // Teacher or admin: writing an announcement to a group
+        WritingAnnouncement = 110,
+
+        // Teacher or admin: writing a comment on a student's result
+        WritingResultComment = 120
     }
 }

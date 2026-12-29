@@ -139,6 +139,8 @@ namespace ExamsBot.Services.Orchestrations.Telegrams
                 name: exam.ExamName,
                 testKey: exam.TestKey,
                 questionCount: exam.QuestionCount,
+                examLink: await BuildExamLinkAsync(exam.TestKey),
+                deadlineUtc: exam.Deadline,
                 isOpen: true,
                 groupName: group?.Name,
                 submittedCount: 0,
@@ -149,11 +151,18 @@ namespace ExamsBot.Services.Orchestrations.Telegrams
 
             foreach (TelegramUser student in students)
             {
-                await TryNotifyAsync(student, BotTexts.NewExamNotification(
-                    name: exam.ExamName,
-                    groupName: group.Name,
-                    questionCount: exam.QuestionCount,
-                    testKey: exam.TestKey));
+                // The button starts the submission at once: no menu, no code to type
+                await TryNotifyAsync(
+                    student,
+                    BotTexts.NewExamNotification(
+                        name: exam.ExamName,
+                        groupName: group.Name,
+                        questionCount: exam.QuestionCount),
+                    InlineList(new[]
+                    {
+                        (BotTexts.SubmitAnswersButton,
+                            Callback(CallbackActions.SubmitExam, exam.ExamId))
+                    }));
             }
         }
 
@@ -203,6 +212,8 @@ namespace ExamsBot.Services.Orchestrations.Telegrams
                 name: exam.ExamName,
                 testKey: exam.TestKey,
                 questionCount: exam.QuestionCount,
+                examLink: isOpen ? await BuildExamLinkAsync(exam.TestKey) : null,
+                deadlineUtc: exam.Deadline,
                 isOpen: isOpen,
                 groupName: group?.Name,
                 submittedCount: results.Count,
@@ -213,11 +224,15 @@ namespace ExamsBot.Services.Orchestrations.Telegrams
 
             var buttons = new List<(string, string)>
             {
-                (BotTexts.ExamResultsButton, Callback(CallbackActions.ExamResults, examId))
+                (BotTexts.ExamResultsButton, Callback(CallbackActions.ExamResults, examId)),
+                (BotTexts.NonSubmittersButton, Callback(CallbackActions.ExamNonSubmitters, examId)),
+                (BotTexts.QuestionAnalysisButton, Callback(CallbackActions.ExamQuestionAnalysis, examId)),
+                (BotTexts.CommentResultButton, Callback(CallbackActions.ResultsToComment, examId))
             };
 
             if (isOpen)
             {
+                buttons.Add((BotTexts.ExamDeadlineButton, Callback(CallbackActions.ExamDeadline, examId)));
                 buttons.Add((BotTexts.CloseExamButton, Callback(CallbackActions.CloseExam, examId)));
             }
 

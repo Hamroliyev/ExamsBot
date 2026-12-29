@@ -35,7 +35,10 @@ namespace ExamsBot.Services.Orchestrations.Telegrams
                 .CreateGroupAsync(user.Id, SingleLine(name));
 
             await ResetConversationAsync(user);
-            await SendMenuAsync(user, BotTexts.GroupCreated(group.Name, group.JoinCode));
+            await SendMenuAsync(user, BotTexts.GroupCreated(
+                name: group.Name,
+                joinCode: group.JoinCode,
+                joinLink: await BuildGroupLinkAsync(group.JoinCode)));
         }
 
         // Teacher: browse groups
@@ -77,18 +80,27 @@ namespace ExamsBot.Services.Orchestrations.Telegrams
                 .Take(MaxListedRows)
                 .ToList();
 
+            var buttons = new List<(string, string)>
+            {
+                (BotTexts.RenameGroupButton, Callback(CallbackActions.RenameGroup, groupId)),
+                (BotTexts.RemoveStudentButton, Callback(CallbackActions.GroupStudentsToRemove, groupId))
+            };
+
             // Only an admin can set what the group costs
-            var feeButton = user.Role == TelegramUserRole.Admin
-                ? InlineList(new[]
-                {
-                    (BotTexts.SetGroupFeeButton, Callback(CallbackActions.GroupFee, groupId))
-                })
-                : null;
+            if (user.Role == TelegramUserRole.Admin)
+            {
+                buttons.Add((BotTexts.SetGroupFeeButton, Callback(CallbackActions.GroupFee, groupId)));
+            }
 
             await SendAsync(
                 user,
-                BotTexts.GroupCard(group.Name, group.JoinCode, group.MonthlyFee, studentNames),
-                feeButton);
+                BotTexts.GroupCard(
+                    name: group.Name,
+                    joinCode: group.JoinCode,
+                    joinLink: await BuildGroupLinkAsync(group.JoinCode),
+                    monthlyFee: group.MonthlyFee,
+                    studentNames: studentNames),
+                InlineList(buttons));
         }
 
         // Student: join a group with its code

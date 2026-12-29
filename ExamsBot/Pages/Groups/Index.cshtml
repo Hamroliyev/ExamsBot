@@ -6,6 +6,25 @@
 }
 <h1>Guruhlar</h1>
 
+<form method="post" asp-page-handler="Create" class="panel toolbar">
+    <div class="field">
+        <label for="name">Yangi guruh nomi</label>
+        <input type="text" id="name" name="name" maxlength="100" placeholder="9-A matematika" required />
+    </div>
+    <div class="field">
+        <label for="teacherId">O'qituvchi</label>
+        <select id="teacherId" name="teacherId" required>
+            <option value="">— tanlang —</option>
+            @foreach (UserRow teacher in Model.Teachers)
+            {
+                <option value="@teacher.Id">@teacher.FullName (@PanelFormat.RoleName(teacher.Role))</option>
+            }
+        </select>
+    </div>
+    <button type="submit" class="button">Guruh yaratish</button>
+</form>
+<p></p>
+
 <div class="table-wrap">
     @if (Model.Groups.Count == 0)
     {

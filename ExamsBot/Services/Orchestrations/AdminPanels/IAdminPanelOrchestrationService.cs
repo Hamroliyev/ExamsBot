@@ -26,9 +26,26 @@ namespace ExamsBot.Services.Orchestrations.AdminPanels
         ValueTask<List<UserRow>> RetrieveUsersAsync(string search, TelegramUserRole? role);
         ValueTask<bool> ChangeUserRoleAsync(Guid userId, TelegramUserRole role);
 
+        // Null when there is no such person
+        ValueTask<UserDetailView> RetrieveUserDetailAsync(Guid userId);
+
         ValueTask<List<GroupRow>> RetrieveGroupsAsync();
         ValueTask<GroupDetailView> RetrieveGroupDetailAsync(Guid groupId, DateTime month);
         ValueTask<bool> SetGroupFeeAsync(Guid groupId, decimal monthlyFee);
+
+        // Teachers and admins, who can lead a group
+        ValueTask<List<UserRow>> RetrieveTeacherOptionsAsync();
+
+        // Registered students who are not in the group yet
+        ValueTask<List<UserRow>> RetrieveStudentOptionsAsync(Guid groupId);
+
+        // Returns the new group's id, or null when the name or the teacher is not acceptable
+        ValueTask<Guid?> CreateGroupAsync(Guid teacherId, string name);
+
+        ValueTask<bool> RenameGroupAsync(Guid groupId, string name);
+        ValueTask<bool> ChangeGroupTeacherAsync(Guid groupId, Guid teacherId);
+        ValueTask<bool> AddStudentToGroupAsync(Guid groupId, Guid studentId);
+        ValueTask<bool> RemoveStudentFromGroupAsync(Guid groupId, Guid studentId);
 
         ValueTask<List<ExamRow>> RetrieveExamsAsync();
         ValueTask<ExamDetailView> RetrieveExamDetailAsync(Guid examId);
@@ -48,6 +65,11 @@ namespace ExamsBot.Services.Orchestrations.AdminPanels
         ValueTask<AppealRow> RetrieveAppealAsync(Guid appealId);
         ValueTask<bool> AnswerAppealAsync(Guid adminId, Guid appealId, string answerText);
         ValueTask<bool> CloseAppealAsync(Guid adminId, Guid appealId);
+
+        ValueTask<SettingsView> RetrieveSettingsAsync();
+
+        // An empty text clears the setting. Returns false when a text is too long.
+        ValueTask<bool> SaveSettingsAsync(string paymentDetails, string contactInfo);
 
         ValueTask<List<LeadRow>> RetrieveLeadsAsync(LeadStatus? status);
         ValueTask<bool> AddLeadAsync(string fullName, string phoneNumber, string interest);

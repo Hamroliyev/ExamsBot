@@ -91,7 +91,7 @@ else
                 {
                     <tr>
                         <td><a href="/groups/@row.Group.GroupId?month=@monthParameter">@row.Group.Name</a></td>
-                        <td>@row.Student.FullName</td>
+                        <td><a href="/users/@row.Student.Id">@row.Student.FullName</a></td>
                         <td>@(row.Student.PhoneNumber ?? "—")</td>
                         <td class="number">@PanelFormat.Money(row.Group.MonthlyFee)</td>
                         <td class="number">@PanelFormat.Money(row.Paid)</td>

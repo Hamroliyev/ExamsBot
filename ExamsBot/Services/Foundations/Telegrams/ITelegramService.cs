@@ -5,6 +5,7 @@
 using ExamsBot.Models.TelegramUserMessages;
 using System.Threading.Tasks;
 using System;
+using System.Collections.Generic;
 using Telegram.Bot.Types.Enums;
 using Telegram.Bot.Types.ReplyMarkups;
 using Telegram.Bot.Types;
@@ -23,6 +24,13 @@ namespace ExamsBot.Services.Foundations.Telegrams
         ValueTask DeleteMessageAsync(
             long userTelegramId,
             int messageId);
+
+        ValueTask<string> RetrieveBotUsernameAsync();
+
+        ValueTask ConfigureBotProfileAsync(
+            string description,
+            string shortDescription,
+            IEnumerable<(string Command, string Description)> commands);
 
         ValueTask EditMessageAsync(
             long userTelegramId,

@@ -21,6 +21,9 @@ namespace ExamsBot.Services.Processings.Attendances
             this.attendanceService = attendanceService;
         }
 
+        public IQueryable<Attendance> RetrieveAllAttendances() =>
+            this.attendanceService.RetrieveAllAttendances();
+
         public async ValueTask<List<Attendance>> RetrieveAttendancesByLessonAsync(
             Guid groupId,
             DateTime lessonDate)

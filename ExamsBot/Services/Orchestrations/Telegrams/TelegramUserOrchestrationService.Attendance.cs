@@ -25,7 +25,8 @@ namespace ExamsBot.Services.Orchestrations.Telegrams
 
         // Teacher or admin: mark today's attendance — 1) choose the group,
         // 2) tap the absent students, 3) save. Nothing is stored until it is saved.
-        private async ValueTask ShowAttendanceGroupsAsync(TelegramUser staff)
+        // Yesterday's lesson can still be marked or corrected; older days cannot.
+        private async ValueTask ShowAttendanceGroupsAsync(TelegramUser staff, bool isYesterday = false)
         {
             List<Group> groups = await RetrieveManagedGroupsAsync(staff);
 
@@ -36,11 +37,31 @@ namespace ExamsBot.Services.Orchestrations.Telegrams
                 return;
             }
 
-            await SendAsync(staff, BotTexts.ChooseAttendanceGroup, InlineList(groups.Select(group =>
-                (group.Name, Callback(CallbackActions.AttendanceGroup, group.GroupId)))));
+            if (isYesterday)
+            {
+                await SendAsync(
+                    staff,
+                    BotTexts.ChooseYesterdayAttendanceGroup,
+                    InlineList(groups.Select(group =>
+                        (group.Name, Callback(CallbackActions.AttendanceYesterday, group.GroupId)))));
+
+                return;
+            }
+
+            await SendAsync(
+                staff,
+                BotTexts.ChooseAttendanceGroup,
+                InlineList(groups
+                    .Select(group => (group.Name, Callback(CallbackActions.AttendanceGroup, group.GroupId)))
+                    .Append((
+                        BotTexts.YesterdayLessonButton,
+                        $"{CallbackActions.AttendanceYesterday}:{CallbackActions.Confirm}"))));
         }
 
-        private async ValueTask OpenAttendanceSheetAsync(TelegramUser staff, Guid groupId)
+        private async ValueTask OpenAttendanceSheetAsync(
+            TelegramUser staff,
+            Guid groupId,
+            bool isYesterday = false)
         {
             Group group = await RetrieveManagedGroupAsync(staff, groupId);
 
@@ -58,16 +79,16 @@ namespace ExamsBot.Services.Orchestrations.Telegrams
                 return;
             }
 
-            DateTime today = BotClock.TashkentToday();
+            DateTime lessonDate = BotClock.TashkentToday().AddDays(isYesterday ? -1 : 0);
 
             // Reopening an already saved lesson continues from what was saved
             List<Attendance> saved = await this.attendanceProcessingService
-                .RetrieveAttendancesByLessonAsync(groupId, today);
+                .RetrieveAttendancesByLessonAsync(groupId, lessonDate);
 
             var sheet = new AttendanceSheet
             {
                 GroupId = groupId,
-                LessonDate = today,
+                LessonDate = lessonDate,
                 AbsentStudentIds = saved
                     .Where(attendance => !attendance.IsPresent)
                     .Select(attendance => attendance.StudentId)
@@ -213,7 +234,7 @@ namespace ExamsBot.Services.Orchestrations.Telegrams
                 ? AttendanceSheet.Decode(staff.ConversationData)
                 : null;
 
-            if (sheet is null || sheet.LessonDate != BotClock.TashkentToday())
+            if (sheet is null || !IsMarkableLessonDate(sheet.LessonDate))
             {
                 await SendAsync(staff, BotTexts.AttendanceSheetExpired);
 
@@ -221,6 +242,13 @@ namespace ExamsBot.Services.Orchestrations.Telegrams
             }
 
             return sheet;
+        }
+
+        private static bool IsMarkableLessonDate(DateTime lessonDate)
+        {
+            DateTime today = BotClock.TashkentToday();
+
+            return lessonDate == today || lessonDate == today.AddDays(-1);
         }
 
         // Admins manage every group; a teacher only their own

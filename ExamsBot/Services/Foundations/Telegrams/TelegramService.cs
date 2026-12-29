@@ -3,6 +3,7 @@
 // -------------------------------------------------------
 
 using System;
+using System.Collections.Generic;
 using System.Threading.Tasks;
 using ExamsBot.Brokers.Telegrams;
 using ExamsBot.Models.TelegramUserMessages;
@@ -158,6 +159,17 @@ namespace ExamsBot.Services.Foundations.Telegrams
                 replyToMessageId: replyToMessageId,
                 parseMode: parseMode,
                 replyMarkup: replyMarkup);
+        }
+
+        public async ValueTask<string> RetrieveBotUsernameAsync() =>
+            await this.telegramBroker.GetBotUsernameAsync();
+
+        public async ValueTask ConfigureBotProfileAsync(
+            string description,
+            string shortDescription,
+            IEnumerable<(string Command, string Description)> commands)
+        {
+            await this.telegramBroker.SetBotProfileAsync(description, shortDescription, commands);
         }
 
         public async ValueTask EditMessageAsync(

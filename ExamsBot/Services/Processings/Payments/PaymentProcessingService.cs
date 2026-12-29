@@ -42,6 +42,9 @@ namespace ExamsBot.Services.Processings.Payments
             return await this.paymentService.AddPaymentAsync(payment);
         }
 
+        public IQueryable<Payment> RetrieveAllPayments() =>
+            this.paymentService.RetrieveAllPayments();
+
         public async ValueTask<List<Payment>> RetrievePaymentsByPeriodAsync(DateTime periodMonth)
         {
             DateTime period = MonthStart(periodMonth);

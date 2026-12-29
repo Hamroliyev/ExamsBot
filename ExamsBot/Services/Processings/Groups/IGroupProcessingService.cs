@@ -25,5 +25,10 @@ namespace ExamsBot.Services.Processings.Groups
         ValueTask<List<Group>> RetrieveGroupsByStudentIdAsync(Guid studentId);
         ValueTask<List<GroupStudent>> RetrieveAllMembershipsAsync();
         ValueTask<Group> SetMonthlyFeeAsync(Group group, decimal monthlyFee);
+        ValueTask<Group> RenameGroupAsync(Group group, string name);
+        ValueTask<Group> ChangeTeacherAsync(Group group, Guid teacherId);
+
+        // Returns false when the student was not in the group
+        ValueTask<bool> RemoveStudentFromGroupAsync(Guid groupId, Guid studentId);
     }
 }

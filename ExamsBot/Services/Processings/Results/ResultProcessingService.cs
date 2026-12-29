@@ -111,6 +111,24 @@ namespace ExamsBot.Services.Processings.Results
                 .ToListAsync();
         }
 
+        public async ValueTask<Result> RetrieveResultByIdAsync(Guid resultId) =>
+            await this.resultService.RetrieveAllResults()
+                .FirstOrDefaultAsync(result => result.ResultId == resultId);
+
+        public async ValueTask<Result> SetTeacherCommentAsync(
+            Result result,
+            string comment,
+            Guid teacherId)
+        {
+            DateTime now = DateTime.UtcNow;
+            result.TeacherComment = comment;
+            result.CommentedByTeacherId = teacherId;
+            result.CommentedAt = now;
+            result.UpdatedAt = now;
+
+            return await this.resultService.ModifyResultAsync(result);
+        }
+
         private static void ApplyScore(
             Result result,
             AnswerSheetScore score,

@@ -14,6 +14,7 @@ namespace ExamsBot.Services.Orchestrations.Telegrams
         private static readonly TimeSpan TashkentOffset = TimeSpan.FromHours(5);
 
         public static DateTime ToTashkent(DateTime utc) => utc.Add(TashkentOffset);
+        public static DateTime ToUtc(DateTime tashkent) => tashkent.Subtract(TashkentOffset);
         public static DateTime TashkentDate(DateTime utc) => ToTashkent(utc).Date;
         public static DateTime TashkentToday() => TashkentDate(DateTime.UtcNow);
         public static DateTime MonthStart(DateTime date) => new DateTime(date.Year, date.Month, 1);

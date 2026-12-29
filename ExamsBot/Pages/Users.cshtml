@@ -52,7 +52,7 @@
                 @foreach (UserRow user in Model.Users)
                 {
                     <tr>
-                        <td>@user.FullName</td>
+                        <td><a href="/users/@user.Id">@user.FullName</a></td>
                         <td>@(user.Username is null ? "—" : "@" + user.Username)</td>
                         <td>@(user.PhoneNumber ?? "—")</td>
                         <td>

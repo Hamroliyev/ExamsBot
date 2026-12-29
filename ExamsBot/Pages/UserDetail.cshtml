@@ -1,0 +1,204 @@
+@page "/users/{id:guid}"
+@model UserDetailModel
+@{
+    UserDetailView detail = Model.Detail;
+    UserRow user = detail.User;
+    ViewData["Title"] = user.FullName;
+    ViewData["Section"] = "users";
+}
+<p><a href="/users">← Foydalanuvchilar</a></p>
+<h1>@user.FullName</h1>
+
+<div class="panel">
+    <dl class="details">
+        <dt>Rol</dt>
+        <dd>@PanelFormat.RoleName(user.Role)</dd>
+        <dt>Telefon</dt>
+        <dd>@(user.PhoneNumber ?? "—")</dd>
+        <dt>Username</dt>
+        <dd>@(user.Username is null ? "—" : "@" + user.Username)</dd>
+        <dt>Ro'yxatdan o'tgan</dt>
+        <dd>
+            @if (user.IsFullyRegistered)
+            {
+                @PanelFormat.Moment(user.RegisteredAt)
+            }
+            else
+            {
+                <span class="badge badge-muted">tugallanmagan</span>
+            }
+        </dd>
+        @if (detail.Parents.Count > 0)
+        {
+            <dt>Ota-onasi</dt>
+            <dd>
+                @foreach (UserRow parent in detail.Parents)
+                {
+                    <div><a href="/users/@parent.Id">@parent.FullName</a> · @(parent.PhoneNumber ?? "—")</div>
+                }
+            </dd>
+        }
+        @if (detail.Children.Count > 0)
+        {
+            <dt>Farzandlari</dt>
+            <dd>
+                @foreach (UserRow child in detail.Children)
+                {
+                    <div><a href="/users/@child.Id">@child.FullName</a> · @(child.PhoneNumber ?? "—")</div>
+                }
+            </dd>
+        }
+        @if (detail.TaughtGroups.Count > 0)
+        {
+            <dt>Dars beradigan guruhlari</dt>
+            <dd>
+                @foreach (UserGroupRow group in detail.TaughtGroups)
+                {
+                    <div><a href="/groups/@group.GroupId">@group.Name</a></div>
+                }
+            </dd>
+        }
+    </dl>
+</div>
+
+@if (detail.StudyGroups.Count > 0)
+{
+    <h2>Guruhlari va to'lov — @PanelFormat.MonthName(detail.Month)</h2>
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>Guruh</th>
+                    <th>O'qituvchi</th>
+                    <th class="number">Oylik to'lov</th>
+                    <th class="number">To'langan</th>
+                    <th class="number">Qarz</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (UserGroupRow group in detail.StudyGroups)
+                {
+                    <tr>
+                        <td><a href="/groups/@group.GroupId">@group.Name</a></td>
+                        <td>@group.TeacherName</td>
+                        <td class="number">@(group.MonthlyFee > 0 ? PanelFormat.Money(group.MonthlyFee) : "belgilanmagan")</td>
+                        <td class="number">@PanelFormat.Money(group.Paid)</td>
+                        <td class="number @(group.Debt > 0 ? "debt" : null)">@PanelFormat.Money(group.Debt)</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+
+    <h2>Davomat — @PanelFormat.MonthName(detail.Month)</h2>
+    <div class="panel">
+        @if (detail.LessonCount == 0)
+        {
+            <p class="muted" style="margin: 0">Bu oyda davomat belgilanmagan.</p>
+        }
+        else
+        {
+            <dl class="details">
+                <dt>Darslar</dt>
+                <dd>@detail.LessonCount</dd>
+                <dt>Qatnashgan</dt>
+                <dd>@detail.PresentCount</dd>
+                <dt>Kelmagan kunlari</dt>
+                <dd>@(detail.AbsentDates.Count == 0 ? "—" : string.Join(", ", detail.AbsentDates.Select(PanelFormat.Day)))</dd>
+            </dl>
+        }
+    </div>
+}
+
+@if (detail.Results.Count > 0)
+{
+    <h2>Test natijalari (so'nggi @detail.Results.Count)</h2>
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>Test</th>
+                    <th class="number">To'g'ri</th>
+                    <th class="number">Natija</th>
+                    <th>Topshirgan</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (UserResultRow result in detail.Results)
+                {
+                    <tr>
+                        <td><a href="/exams/@result.ExamId">@result.ExamName</a></td>
+                        <td class="number">@result.CorrectCount / @result.TotalQuestions</td>
+                        <td class="number">@PanelFormat.Percent(result.ScorePercentage)</td>
+                        <td>@PanelFormat.Moment(result.SubmittedAt)</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
+
+@if (detail.Payments.Count > 0)
+{
+    <h2>To'lovlari (so'nggi @detail.Payments.Count)</h2>
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>Kiritilgan vaqt</th>
+                    <th>Guruh</th>
+                    <th>Qaysi oy uchun</th>
+                    <th class="number">Summa</th>
+                    <th>Kim kiritgan</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (PaymentRow payment in detail.Payments)
+                {
+                    <tr>
+                        <td>@PanelFormat.Moment(payment.CreatedAt)</td>
+                        <td>@payment.GroupName</td>
+                        <td><a href="/payments?month=@PanelFormat.MonthParameter(payment.PeriodMonth)">@PanelFormat.MonthName(payment.PeriodMonth)</a></td>
+                        <td class="number">@PanelFormat.Money(payment.Amount)</td>
+                        <td>@payment.RecordedByName</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
+
+@if (detail.Appeals.Count > 0)
+{
+    <h2>Murojaatlari (so'nggi @detail.Appeals.Count)</h2>
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th class="number">№</th>
+                    <th>Vaqti</th>
+                    <th>Kimga</th>
+                    <th>Matn</th>
+                    <th>Holati</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (AppealRow appeal in detail.Appeals)
+                {
+                    <tr>
+                        <td class="number"><a href="/appeals/@appeal.AppealId">@appeal.Number</a></td>
+                        <td>@PanelFormat.Moment(appeal.CreatedAt)</td>
+                        <td>@appeal.RecipientName</td>
+                        <td><a href="/appeals/@appeal.AppealId">@PanelFormat.Excerpt(appeal.Text, 120)</a></td>
+                        <td><span class="@PanelFormat.StatusClass(appeal.Status)">@PanelFormat.StatusName(appeal.Status)</span></td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
+
+@if (detail.IsEmpty)
+{
+    <p class="muted">Bu foydalanuvchi bo'yicha hali boshqa ma'lumot yo'q.</p>
+}

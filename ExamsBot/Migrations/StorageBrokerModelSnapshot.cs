@@ -224,6 +224,35 @@ namespace ExamsBot.Migrations
                     b.ToTable("Attendances");
                 });
 
+            modelBuilder.Entity("ExamsBot.Models.CenterSettings.CenterSetting", b =>
+                {
+                    b.Property<Guid>("CenterSettingId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Key")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Value")
+                        .HasMaxLength(2000)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("CenterSettingId");
+
+                    b.HasIndex("Key")
+                        .IsUnique();
+
+                    b.ToTable("CenterSettings");
+                });
+
             modelBuilder.Entity("ExamsBot.Models.Exams.Exam", b =>
                 {
                     b.Property<Guid>("ExamId")

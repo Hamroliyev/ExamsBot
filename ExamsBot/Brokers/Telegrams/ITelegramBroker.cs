@@ -3,6 +3,7 @@
 // -------------------------------------------------------
 
 using System;
+using System.Collections.Generic;
 using System.Threading.Tasks;
 using Telegram.Bot.Types;
 using Telegram.Bot.Types.Enums;
@@ -26,6 +27,15 @@ namespace ExamsBot.Brokers.Telegrams
             int messageId);
 
         ValueTask AnswerCallbackQueryAsync(string callbackQueryId);
+
+        // The bot's own @username, without the "@"
+        ValueTask<string> GetBotUsernameAsync();
+
+        // What people see before they start the bot, and its "/" command menu
+        ValueTask SetBotProfileAsync(
+            string description,
+            string shortDescription,
+            IEnumerable<(string Command, string Description)> commands);
 
         ValueTask EditMessageTextAsync(
             long userTelegramId,

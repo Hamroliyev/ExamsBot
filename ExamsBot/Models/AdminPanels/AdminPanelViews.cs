@@ -42,10 +42,59 @@ namespace ExamsBot.Models.AdminPanels
         public DateTime RegisteredAt { get; set; }
     }
 
+    // A group as it matters to one person: where they study (with this month's payment)
+    // or where they teach
+    public class UserGroupRow
+    {
+        public Guid GroupId { get; set; }
+        public string Name { get; set; }
+        public string TeacherName { get; set; }
+        public decimal MonthlyFee { get; set; }
+        public decimal Paid { get; set; }
+        public decimal Debt { get; set; }
+    }
+
+    public class UserResultRow
+    {
+        public Guid ExamId { get; set; }
+        public string ExamName { get; set; }
+        public int CorrectCount { get; set; }
+        public int TotalQuestions { get; set; }
+        public decimal ScorePercentage { get; set; }
+        public DateTime SubmittedAt { get; set; }
+    }
+
+    public class UserDetailView
+    {
+        public UserRow User { get; set; }
+        public DateTime Month { get; set; }
+        public List<UserGroupRow> StudyGroups { get; set; } = new List<UserGroupRow>();
+        public List<UserGroupRow> TaughtGroups { get; set; } = new List<UserGroupRow>();
+        public List<UserResultRow> Results { get; set; } = new List<UserResultRow>();
+        public int LessonCount { get; set; }
+        public int PresentCount { get; set; }
+        public List<DateTime> AbsentDates { get; set; } = new List<DateTime>();
+        public List<PaymentRow> Payments { get; set; } = new List<PaymentRow>();
+        public List<UserRow> Parents { get; set; } = new List<UserRow>();
+        public List<UserRow> Children { get; set; } = new List<UserRow>();
+        public List<AppealRow> Appeals { get; set; } = new List<AppealRow>();
+
+        // True when there is nothing to show beyond the person's own details
+        public bool IsEmpty =>
+            StudyGroups.Count == 0
+            && TaughtGroups.Count == 0
+            && Results.Count == 0
+            && Payments.Count == 0
+            && Parents.Count == 0
+            && Children.Count == 0
+            && Appeals.Count == 0;
+    }
+
     public class GroupRow
     {
         public Guid GroupId { get; set; }
         public string Name { get; set; }
+        public Guid TeacherId { get; set; }
         public string TeacherName { get; set; }
         public string JoinCode { get; set; }
         public int StudentCount { get; set; }
@@ -90,6 +139,7 @@ namespace ExamsBot.Models.AdminPanels
     public class ExamResultRow
     {
         public int Rank { get; set; }
+        public Guid StudentId { get; set; }
         public string StudentName { get; set; }
         public string PhoneNumber { get; set; }
         public int CorrectCount { get; set; }
@@ -125,6 +175,12 @@ namespace ExamsBot.Models.AdminPanels
         public decimal Expected { get; set; }
         public decimal Collected { get; set; }
         public decimal Debt { get; set; }
+    }
+
+    public class SettingsView
+    {
+        public string PaymentDetails { get; set; }
+        public string ContactInfo { get; set; }
     }
 
     public class LeadRow

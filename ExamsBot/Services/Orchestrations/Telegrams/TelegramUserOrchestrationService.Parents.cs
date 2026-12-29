@@ -30,7 +30,9 @@ namespace ExamsBot.Services.Orchestrations.Telegrams
             string code = await this.telegramUserProcessingService
                 .RetrieveOrCreateParentLinkCodeAsync(student);
 
-            await SendMenuAsync(student, BotTexts.ParentLinkCode(code));
+            await SendMenuAsync(
+                student,
+                BotTexts.ParentLinkCode(code, await BuildParentLinkAsync(code)));
         }
 
         // Parent: link a child with the child's code
@@ -86,12 +88,21 @@ namespace ExamsBot.Services.Orchestrations.Telegrams
                 return;
             }
 
+            // With one child there is nothing to choose
+            if (children.Count == 1)
+            {
+                await ShowChildCardAsync(parent, children[0].Id);
+
+                return;
+            }
+
             await SendAsync(parent, BotTexts.ChooseChild, InlineList(children
                 .OrderBy(child => child.FullName)
                 .Select(child => (child.FullName, Callback(CallbackActions.Child, child.Id)))));
         }
 
-        private async ValueTask ShowChildResultsAsync(TelegramUser parent, Guid childId)
+        // Results, attendance and payments of one child, in one message
+        private async ValueTask ShowChildCardAsync(TelegramUser parent, Guid childId)
         {
             bool isParent = await this.parentStudentRelationshipProcessingService
                 .IsParentOfStudentAsync(parent.Id, childId);
@@ -109,15 +120,19 @@ namespace ExamsBot.Services.Orchestrations.Telegrams
 
             List<string> lines = await BuildRecentResultLinesAsync(childId);
 
-            string text = lines.Count == 0
+            string results = lines.Count == 0
                 ? BotTexts.ChildNoResults(child.FullName)
                 : BotTexts.ChildResults(child.FullName, lines);
 
-            await SendAsync(parent, text);
+            string card = BotTexts.ChildCard(
+                results: results,
+                attendance: await BuildAttendanceSummaryAsync(childId),
+                payments: await BuildPaymentSummaryAsync(childId));
 
-            string attendance = await BuildAttendanceSummaryAsync(childId);
-            string payments = await BuildPaymentSummaryAsync(childId);
-            await SendAsync(parent, $"{attendance}\n\n{payments}");
+            await SendAsync(parent, card, InlineList(new[]
+            {
+                (BotTexts.RefreshButton, Callback(CallbackActions.Child, childId))
+            }));
         }
 
         // Sends the same text to every parent linked to the student

@@ -31,7 +31,7 @@ namespace ExamsBot.Tests.Flows
 
             // Teacher opens today's sheet: everyone is present until marked otherwise
             List<SentMessage> replies = await bot.SendTextAsync(Teacher, BotTexts.AttendanceButton);
-            InlineKeyboardButton groupButton = Assert.Single(InlineButtons(Assert.Single(replies)));
+            InlineKeyboardButton groupButton = InlineButtons(Assert.Single(replies))[0];
             Assert.Equal(GroupName, groupButton.Text);
 
             replies = await bot.PressAsync(Teacher, groupButton.CallbackData);
@@ -96,8 +96,7 @@ namespace ExamsBot.Tests.Flows
 
             // The parent sees it in the child view and in the weekly report
             replies = await bot.SendTextAsync(Parent, BotTexts.MyChildrenButton);
-            replies = await bot.PressAsync(Parent, InlineButtons(replies.Single())[0].CallbackData);
-            Assert.Contains($"Kelmagan kunlar: {today}", replies[1].Text);
+            Assert.Contains($"Kelmagan kunlar: {today}", replies.Single().Text);
 
             replies = await bot.SendWeeklyParentReportsAsync(DateTime.UtcNow.AddMinutes(5));
             Assert.Contains("👤 Sardor Studentov\n📅 Davomat: 0/1 dars", Assert.Single(replies).Text);
@@ -128,13 +127,15 @@ namespace ExamsBot.Tests.Flows
             replies = await bot.PressAsync(Admin, InlineButtons(Assert.Single(replies)).Single().CallbackData);
             SentMessage groupCard = Assert.Single(replies);
             Assert.Contains("Oylik to'lov: belgilanmagan", groupCard.Text);
-            InlineKeyboardButton feeButton = Assert.Single(InlineButtons(groupCard));
-            Assert.Equal(BotTexts.SetGroupFeeButton, feeButton.Text);
+            InlineKeyboardButton feeButton = InlineButtons(groupCard)
+                .Single(button => button.Text == BotTexts.SetGroupFeeButton);
 
             // ...which the teacher cannot do
             replies = await bot.SendTextAsync(Teacher, BotTexts.MyGroupsButton);
             replies = await bot.PressAsync(Teacher, InlineButtons(Assert.Single(replies)).Single().CallbackData);
-            Assert.Null(Assert.Single(replies).ReplyMarkup);
+            Assert.DoesNotContain(
+                InlineButtons(Assert.Single(replies)),
+                button => button.Text == BotTexts.SetGroupFeeButton);
             Assert.Empty(await bot.PressAsync(Teacher, feeButton.CallbackData));
 
             await bot.PressAsync(Admin, feeButton.CallbackData);
@@ -193,8 +194,7 @@ namespace ExamsBot.Tests.Flows
             Assert.Contains("❗ qarz 400 000 so'm", Assert.Single(replies).Text);
 
             replies = await bot.SendTextAsync(Parent, BotTexts.MyChildrenButton);
-            replies = await bot.PressAsync(Parent, InlineButtons(replies.Single())[0].CallbackData);
-            Assert.Contains("✅ to'langan", replies[1].Text);
+            Assert.Contains("✅ to'langan", replies.Single().Text);
         }
 
         [Fact]

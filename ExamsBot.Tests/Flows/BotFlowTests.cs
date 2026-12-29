@@ -53,7 +53,7 @@ namespace ExamsBot.Tests.Flows
             List<string> adminButtons = ButtonLabels((await bot.SendTextAsync(Admin, "/start")).Single());
             List<string> studentButtons = ButtonLabels((await bot.SendTextAsync(Student, "/start")).Single());
 
-            Assert.Contains(BotTexts.AssignTeacherButton, adminButtons);
+            Assert.Contains(BotTexts.PaymentsButton, adminButtons);
             Assert.Contains(BotTexts.CreateExamButton, adminButtons);
             Assert.Contains(BotTexts.SubmitAnswersButton, studentButtons);
             Assert.DoesNotContain(BotTexts.CreateExamButton, studentButtons);
@@ -89,7 +89,7 @@ namespace ExamsBot.Tests.Flows
 
             SentMessage promotion = Assert.Single(replies, m => m.ChatId == Teacher);
             Assert.Equal(BotTexts.YouAreTeacherNow, promotion.Text);
-            Assert.Contains(BotTexts.CreateGroupButton, ButtonLabels(promotion));
+            Assert.Contains(BotTexts.CreateExamButton, ButtonLabels(promotion));
 
             // Teacher creates a group
             await bot.SendTextAsync(Teacher, BotTexts.CreateGroupButton);
@@ -124,8 +124,10 @@ namespace ExamsBot.Tests.Flows
             Assert.Contains("0 / 1", examCreated.Text);
             string testKey = SixDigitCode(examCreated.Text);
 
+            // Group students get a notice with a button, so they have no code to type
             SentMessage notification = Assert.Single(replies, m => m.ChatId == Student);
-            Assert.Contains(testKey, notification.Text);
+            Assert.Contains("Algebra 1-nazorat", notification.Text);
+            Assert.Equal(BotTexts.SubmitAnswersButton, Assert.Single(InlineButtons(notification)).Text);
             Assert.DoesNotContain(replies, m => m.ChatId == Outsider);
 
             // Student submits answers: 4 of 5 correct
@@ -139,7 +141,7 @@ namespace ExamsBot.Tests.Flows
             replies = await bot.SendTextAsync(Student, "abc");
             Assert.Contains("5 ta savol", Assert.Single(replies).Text);
 
-            replies = await bot.SendTextAsync(Student, "abcdb");
+            replies = await bot.SubmitAnswersAsync(Student, "abcdb");
             Assert.Contains(replies, m => m.ChatId == Student && m.Text.Contains("4 / 5") && m.Text.Contains("80%"));
             Assert.Contains(replies, m => m.ChatId == Teacher && m.Text.Contains("Sardor Studentov") && m.Text.Contains("4/5"));
 
@@ -151,7 +153,7 @@ namespace ExamsBot.Tests.Flows
             // Someone outside the group can still submit with the code; skipped questions are wrong
             await bot.SendTextAsync(Outsider, BotTexts.SubmitAnswersButton);
             await bot.SendTextAsync(Outsider, testKey);
-            replies = await bot.SendTextAsync(Outsider, "1a 2b 3c");
+            replies = await bot.SubmitAnswersAsync(Outsider, "1a 2b 3c");
             Assert.Contains(replies, m => m.ChatId == Outsider && m.Text.Contains("3 / 5") && m.Text.Contains("60%"));
 
             // Mistakes stay hidden while the exam is open
@@ -169,7 +171,8 @@ namespace ExamsBot.Tests.Flows
             Assert.Contains("2 / 2", card.Text);
             Assert.Contains("70%", card.Text);
             List<InlineKeyboardButton> cardButtons = InlineButtons(card);
-            Assert.Equal(new[] { BotTexts.ExamResultsButton, BotTexts.CloseExamButton }, cardButtons.Select(b => b.Text));
+            Assert.Equal(BotTexts.ExamResultsButton, cardButtons.First().Text);
+            Assert.Equal(BotTexts.CloseExamButton, cardButtons.Last().Text);
 
             // Another teacher's exam is not reachable by a student pressing the same button
             Assert.Empty(await bot.PressAsync(Student, examButton.CallbackData));
@@ -179,10 +182,10 @@ namespace ExamsBot.Tests.Flows
             Assert.Contains("1. Sardor Studentov — 4/5 (80%)", ranking);
             Assert.Contains("2. Olim Outsiderov — 3/5 (60%)", ranking);
 
-            replies = await bot.PressAsync(Teacher, cardButtons[1].CallbackData);
+            replies = await bot.PressAsync(Teacher, cardButtons.Last().CallbackData);
             Assert.Equal(BotTexts.ExamClosed, Assert.Single(replies).Text);
 
-            replies = await bot.PressAsync(Teacher, cardButtons[1].CallbackData);
+            replies = await bot.PressAsync(Teacher, cardButtons.Last().CallbackData);
             Assert.Equal(BotTexts.ExamAlreadyClosed, Assert.Single(replies).Text);
 
             // After closing: mistakes are shown, and the code no longer works

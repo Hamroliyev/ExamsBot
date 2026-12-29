@@ -13,6 +13,7 @@ using ExamsBot.Brokers.Storages;
 using ExamsBot.Brokers.Telegrams;
 using ExamsBot.Services.Foundations.Appeals;
 using ExamsBot.Services.Foundations.Attendances;
+using ExamsBot.Services.Foundations.CenterSettings;
 using ExamsBot.Services.Foundations.Exams;
 using ExamsBot.Services.Foundations.Groups;
 using ExamsBot.Services.Foundations.Leads;
@@ -27,6 +28,7 @@ using ExamsBot.Services.Foundations.TelegramUsers;
 using ExamsBot.Services.Orchestrations.Telegrams;
 using ExamsBot.Services.Processings.Appeals;
 using ExamsBot.Services.Processings.Attendances;
+using ExamsBot.Services.Processings.CenterSettings;
 using ExamsBot.Services.Processings.Exams;
 using ExamsBot.Services.Processings.Groups;
 using ExamsBot.Services.Processings.Leads;
@@ -57,7 +59,13 @@ namespace ExamsBot.Tests.Flows
 
     public class FakeTelegramBroker : ITelegramBroker
     {
+        public const string BotUsername = "test_bot";
+
         public Func<Update, ValueTask> EventHandler { get; private set; }
+
+        // What the application set as the bot's profile, if it did
+        public string Description { get; private set; }
+        public List<string> Commands { get; } = new List<string>();
         public List<SentMessage> SentMessages { get; } = new List<SentMessage>();
 
         public void RegisterTelegramEventHandler(Func<Update, ValueTask> eventHandler) =>
@@ -82,6 +90,19 @@ namespace ExamsBot.Tests.Flows
 
         public ValueTask DeleteMessageAsync(long userTelegramId, int messageId) => default;
         public ValueTask AnswerCallbackQueryAsync(string callbackQueryId) => default;
+        public ValueTask<string> GetBotUsernameAsync() => new ValueTask<string>(BotUsername);
+
+        public ValueTask SetBotProfileAsync(
+            string description,
+            string shortDescription,
+            IEnumerable<(string Command, string Description)> commands)
+        {
+            Description = description;
+            Commands.Clear();
+            Commands.AddRange(commands.Select(command => command.Command));
+
+            return default;
+        }
 
         public ValueTask EditMessageTextAsync(
             long userTelegramId,
@@ -145,6 +166,34 @@ namespace ExamsBot.Tests.Flows
             });
         }
 
+        // Sends the admins' daily summary as the scheduler would at the given moment.
+        // Returns the messages it sent.
+        public async Task<List<SentMessage>> SendDailyAdminSummaryAsync(DateTime utcNow)
+        {
+            this.telegramBroker.SentMessages.Clear();
+
+            using (var storageBroker = new StorageBroker(this.configuration))
+            {
+                await CreateOrchestrationService(storageBroker).SendDailyAdminSummaryAsync(utcNow);
+            }
+
+            return this.telegramBroker.SentMessages.ToList();
+        }
+
+        // Closes exams past their deadline as the scheduler would at the given moment.
+        // Returns the messages it sent.
+        public async Task<List<SentMessage>> CloseExpiredExamsAsync(DateTime utcNow)
+        {
+            this.telegramBroker.SentMessages.Clear();
+
+            using (var storageBroker = new StorageBroker(this.configuration))
+            {
+                await CreateOrchestrationService(storageBroker).CloseExpiredExamsAsync(utcNow);
+            }
+
+            return this.telegramBroker.SentMessages.ToList();
+        }
+
         // Runs the weekly parent report as the scheduler would at the given moment.
         // Returns the messages it sent.
         public async Task<List<SentMessage>> SendWeeklyParentReportsAsync(DateTime utcNow)
@@ -187,6 +236,18 @@ namespace ExamsBot.Tests.Flows
             });
 
         // Admins (from configuration) are not asked for a role; pass roleButton: null for them.
+        // Sends the answers, then presses "confirm" under the preview the bot shows.
+        // Returns what the bot sent after the confirmation.
+        public async Task<List<SentMessage>> SubmitAnswersAsync(long telegramId, string answers)
+        {
+            List<SentMessage> preview = await SendTextAsync(telegramId, answers);
+
+            var buttons = (InlineKeyboardMarkup)preview.Single().ReplyMarkup;
+            string confirm = buttons.InlineKeyboard.First().First().CallbackData;
+
+            return await PressAsync(telegramId, confirm);
+        }
+
         public async Task RegisterAsync(
             long telegramId,
             string phoneNumber,
@@ -268,6 +329,8 @@ namespace ExamsBot.Tests.Flows
                     new PaymentService(storageBroker, dateTimeBroker, loggingBroker)),
                 new LeadProcessingService(
                     new LeadService(storageBroker, dateTimeBroker, loggingBroker)),
+                new CenterSettingProcessingService(
+                    new CenterSettingService(storageBroker, dateTimeBroker, loggingBroker)),
                 this.loginCodeService,
                 loggingBroker,
                 this.configuration);

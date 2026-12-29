@@ -18,6 +18,8 @@ namespace ExamsBot.Services.Processings.Results
         IQueryable<Result> RetrieveAllResults();
         ValueTask<Result> RetrieveResultAsync(Guid studentId, Guid examId);
         ValueTask<List<Result>> RetrieveResultsByExamIdAsync(Guid examId);
+        ValueTask<Result> RetrieveResultByIdAsync(Guid resultId);
+        ValueTask<Result> SetTeacherCommentAsync(Result result, string comment, Guid teacherId);
         ValueTask<List<Result>> RetrieveRecentResultsByStudentIdAsync(Guid studentId, int count);
         ValueTask<List<Result>> RetrieveResultsByStudentIdSinceAsync(Guid studentId, DateTime since);
     }

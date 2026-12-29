@@ -1,0 +1,29 @@
+@page "/settings"
+@model SettingsModel
+@{
+    ViewData["Title"] = "Sozlamalar";
+    ViewData["Section"] = "settings";
+}
+<h1>Sozlamalar</h1>
+
+<form method="post" class="panel">
+    <div class="field">
+        <label for="paymentDetails">
+            To'lov rekvizitlari — qarz eslatmalarida va o'quvchining «To'lovlarim» bo'limida ko'rsatiladi
+        </label>
+        <textarea id="paymentDetails" name="paymentDetails" maxlength="1000"
+                  placeholder="Karta: 8600 0000 0000 0000 (F.I.Sh.)&#10;Yoki kassaga: dushanba–shanba, 9:00–18:00">@Model.Settings.PaymentDetails</textarea>
+    </div>
+    <p></p>
+    <div class="field">
+        <label for="contactInfo">
+            Aloqa ma'lumoti — botdagi «ℹ️ Aloqa» tugmasi shuni ko'rsatadi
+        </label>
+        <textarea id="contactInfo" name="contactInfo" maxlength="1000"
+                  placeholder="Telefon: +998 90 123 45 67&#10;Manzil: ...&#10;Telegram: @@username">@Model.Settings.ContactInfo</textarea>
+    </div>
+    <div class="actions">
+        <button type="submit" class="button">Saqlash</button>
+    </div>
+</form>
+<p class="muted">Bo'sh qoldirilgan maydon uchun botning odatdagi matni ishlatiladi.</p>

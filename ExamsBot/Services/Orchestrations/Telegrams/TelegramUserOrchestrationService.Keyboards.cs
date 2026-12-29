@@ -12,6 +12,7 @@ namespace ExamsBot.Services.Orchestrations.Telegrams
 {
     public partial class TelegramUserOrchestrationService
     {
+        // The main menu holds what a person needs every day; the rest is under "More".
         private static ReplyKeyboardMarkup MenuKeyboard(TelegramUserRole role)
         {
             var rows = new List<KeyboardButton[]>();
@@ -21,35 +22,68 @@ namespace ExamsBot.Services.Orchestrations.Telegrams
                 case TelegramUserRole.Teacher:
                 case TelegramUserRole.Admin:
                     rows.Add(Row(BotTexts.CreateExamButton, BotTexts.MyExamsButton));
-                    rows.Add(Row(BotTexts.CreateGroupButton, BotTexts.MyGroupsButton));
-                    rows.Add(Row(BotTexts.AttendanceButton, BotTexts.AppealsInboxButton));
+                    rows.Add(Row(BotTexts.AttendanceButton, BotTexts.MyGroupsButton));
+                    rows.Add(Row(BotTexts.AppealsInboxButton));
                     break;
 
                 case TelegramUserRole.Student:
                     rows.Add(Row(BotTexts.SubmitAnswersButton));
-                    rows.Add(Row(BotTexts.MyResultsButton, BotTexts.JoinGroupButton));
-                    rows.Add(Row(BotTexts.MyAttendanceButton, BotTexts.MyPaymentsButton));
-                    rows.Add(Row(BotTexts.ParentCodeButton, BotTexts.EnrollButton));
-                    rows.Add(Row(BotTexts.WriteAppealButton, BotTexts.MyAppealsButton));
+                    rows.Add(Row(BotTexts.MyResultsButton, BotTexts.MyAttendanceButton));
+                    rows.Add(Row(BotTexts.MyPaymentsButton, BotTexts.WriteAppealButton));
                     break;
 
                 case TelegramUserRole.Parent:
                     rows.Add(Row(BotTexts.MyChildrenButton, BotTexts.AddChildButton));
                     rows.Add(Row(BotTexts.WriteAppealButton, BotTexts.MyAppealsButton));
-                    rows.Add(Row(BotTexts.EnrollButton));
                     break;
             }
 
             if (role == TelegramUserRole.Admin)
             {
-                rows.Add(Row(BotTexts.PaymentsButton, BotTexts.StatisticsButton));
-                rows.Add(Row(BotTexts.AssignTeacherButton, BotTexts.WebPanelButton));
+                rows.Add(Row(BotTexts.PaymentsButton, BotTexts.WebPanelButton));
             }
 
-            rows.Add(Row(BotTexts.ContactButton));
+            rows.Add(Row(BotTexts.MoreButton, BotTexts.HelpButton));
 
             return new ReplyKeyboardMarkup(rows) { ResizeKeyboard = true };
         }
+
+        private static ReplyKeyboardMarkup MoreKeyboard(TelegramUserRole role)
+        {
+            var rows = new List<KeyboardButton[]>();
+
+            switch (role)
+            {
+                case TelegramUserRole.Teacher:
+                    rows.Add(Row(BotTexts.CreateGroupButton, BotTexts.AnnouncementButton));
+                    break;
+
+                case TelegramUserRole.Admin:
+                    rows.Add(Row(BotTexts.CreateGroupButton, BotTexts.AssignTeacherButton));
+                    rows.Add(Row(BotTexts.AnnouncementButton, BotTexts.StatisticsButton));
+                    break;
+
+                case TelegramUserRole.Student:
+                    rows.Add(Row(BotTexts.JoinGroupButton, BotTexts.ParentCodeButton));
+                    rows.Add(Row(BotTexts.MyAppealsButton, BotTexts.EnrollButton));
+                    break;
+
+                case TelegramUserRole.Parent:
+                    rows.Add(Row(BotTexts.EnrollButton));
+                    break;
+            }
+
+            rows.Add(Row(BotTexts.ContactButton, BotTexts.BackToMainButton));
+
+            return new ReplyKeyboardMarkup(rows) { ResizeKeyboard = true };
+        }
+
+        private static ReplyKeyboardMarkup ConfirmNameKeyboard() =>
+            new ReplyKeyboardMarkup(new[] { Row(BotTexts.ConfirmNameButton) })
+            {
+                ResizeKeyboard = true,
+                OneTimeKeyboard = true
+            };
 
         private static ReplyKeyboardMarkup CancelKeyboard() =>
             new ReplyKeyboardMarkup(new[] { Row(BotTexts.CancelButton) })

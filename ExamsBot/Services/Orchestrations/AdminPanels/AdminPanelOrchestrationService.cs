@@ -11,6 +11,7 @@ using ExamsBot.Models.AdminPanels;
 using ExamsBot.Models.Appeals;
 using ExamsBot.Models.Assignments;
 using ExamsBot.Models.Attendances;
+using ExamsBot.Models.CenterSettings;
 using ExamsBot.Models.Exams;
 using ExamsBot.Models.Groups;
 using ExamsBot.Models.GroupStudents;
@@ -22,6 +23,7 @@ using ExamsBot.Services.Foundations.Telegrams;
 using ExamsBot.Services.Orchestrations.Telegrams;
 using ExamsBot.Services.Processings.Appeals;
 using ExamsBot.Services.Processings.Attendances;
+using ExamsBot.Services.Processings.CenterSettings;
 using ExamsBot.Services.Processings.Exams;
 using ExamsBot.Services.Processings.Groups;
 using ExamsBot.Services.Processings.Leads;
@@ -43,6 +45,7 @@ namespace ExamsBot.Services.Orchestrations.AdminPanels
         private const int MaxLeadPhoneLength = 30;
         private const int MaxLeadInterestLength = 500;
         private const int MaxLeadNoteLength = 1000;
+        private const int MaxSettingLength = 1000;
 
         private readonly ITelegramService telegramService;
         private readonly ITelegramUserProcessingService telegramUserProcessingService;
@@ -53,6 +56,7 @@ namespace ExamsBot.Services.Orchestrations.AdminPanels
         private readonly IPaymentProcessingService paymentProcessingService;
         private readonly IAppealProcessingService appealProcessingService;
         private readonly ILeadProcessingService leadProcessingService;
+        private readonly ICenterSettingProcessingService centerSettingProcessingService;
 
         private readonly IParentStudentRelationshipProcessingService
             parentStudentRelationshipProcessingService;
@@ -69,6 +73,7 @@ namespace ExamsBot.Services.Orchestrations.AdminPanels
             IPaymentProcessingService paymentProcessingService,
             IAppealProcessingService appealProcessingService,
             ILeadProcessingService leadProcessingService,
+            ICenterSettingProcessingService centerSettingProcessingService,
             IParentStudentRelationshipProcessingService parentStudentRelationshipProcessingService,
             ILoggingBroker loggingBroker)
         {
@@ -81,6 +86,7 @@ namespace ExamsBot.Services.Orchestrations.AdminPanels
             this.paymentProcessingService = paymentProcessingService;
             this.appealProcessingService = appealProcessingService;
             this.leadProcessingService = leadProcessingService;
+            this.centerSettingProcessingService = centerSettingProcessingService;
 
             this.parentStudentRelationshipProcessingService =
                 parentStudentRelationshipProcessingService;
@@ -334,6 +340,7 @@ namespace ExamsBot.Services.Orchestrations.AdminPanels
                     .Select((result, index) => new ExamResultRow
                     {
                         Rank = index + 1,
+                        StudentId = result.StudentId,
                         StudentName = peopleById.GetValueOrDefault(result.StudentId)?.FullName ?? "—",
                         PhoneNumber = peopleById.GetValueOrDefault(result.StudentId)?.PhoneNumber,
                         CorrectCount = result.CorrectCount,
@@ -527,6 +534,39 @@ namespace ExamsBot.Services.Orchestrations.AdminPanels
             return true;
         }
 
+        // ------------------------------------------------------------------ settings
+
+        public async ValueTask<SettingsView> RetrieveSettingsAsync()
+        {
+            return new SettingsView
+            {
+                PaymentDetails = await this.centerSettingProcessingService
+                    .RetrieveValueAsync(CenterSettingKeys.PaymentDetails),
+
+                ContactInfo = await this.centerSettingProcessingService
+                    .RetrieveValueAsync(CenterSettingKeys.ContactInfo)
+            };
+        }
+
+        public async ValueTask<bool> SaveSettingsAsync(string paymentDetails, string contactInfo)
+        {
+            bool isValid = (paymentDetails ?? string.Empty).Trim().Length <= MaxSettingLength
+                && (contactInfo ?? string.Empty).Trim().Length <= MaxSettingLength;
+
+            if (!isValid)
+            {
+                return false;
+            }
+
+            await this.centerSettingProcessingService
+                .SaveValueAsync(CenterSettingKeys.PaymentDetails, paymentDetails);
+
+            await this.centerSettingProcessingService
+                .SaveValueAsync(CenterSettingKeys.ContactInfo, contactInfo);
+
+            return true;
+        }
+
         // ------------------------------------------------------------------ leads
 
         public async ValueTask<List<LeadRow>> RetrieveLeadsAsync(LeadStatus? status)
@@ -695,6 +735,7 @@ namespace ExamsBot.Services.Orchestrations.AdminPanels
             {
                 GroupId = group.GroupId,
                 Name = group.Name,
+                TeacherId = group.TeacherId,
                 TeacherName = peopleById.GetValueOrDefault(group.TeacherId)?.FullName ?? "—",
                 JoinCode = group.JoinCode,
                 StudentCount = studentCount,

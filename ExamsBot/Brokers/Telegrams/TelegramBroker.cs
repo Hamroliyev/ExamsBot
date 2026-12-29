@@ -3,10 +3,13 @@
 // -------------------------------------------------------
 
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Configuration;
 using Telegram.Bot;
+using Telegram.Bot.Exceptions;
 using Telegram.Bot.Polling;
 using Telegram.Bot.Types;
 using Telegram.Bot.Types.Enums;
@@ -19,6 +22,7 @@ namespace ExamsBot.Brokers.Telegrams
         private readonly ITelegramBotClient telegramBotClient;
         private readonly IConfiguration configuration;
         private Func<Update, ValueTask> eventHandler;
+        private string botUsername;
 
         public TelegramBroker(IConfiguration configuration)
         {
@@ -49,12 +53,35 @@ namespace ExamsBot.Brokers.Telegrams
         {
             ValidateMessage(message);
 
-            return await this.telegramBotClient.SendTextMessageAsync(
-                chatId: userTelegramId,
-                text: message,
-                parseMode: parseMode,
-                replyToMessageId: replyToMessageId,
-                replyMarkup: replyMarkup);
+            // A caller that chose its own parse mode has formatted the text itself
+            if (parseMode is not null)
+            {
+                return await this.telegramBotClient.SendTextMessageAsync(
+                    chatId: userTelegramId,
+                    text: message,
+                    parseMode: parseMode,
+                    replyToMessageId: replyToMessageId,
+                    replyMarkup: replyMarkup);
+            }
+
+            try
+            {
+                return await this.telegramBotClient.SendTextMessageAsync(
+                    chatId: userTelegramId,
+                    text: TelegramMarkup.ToHtml(message),
+                    parseMode: ParseMode.Html,
+                    replyToMessageId: replyToMessageId,
+                    replyMarkup: replyMarkup);
+            }
+            catch (ApiRequestException exception) when (IsFormattingRejected(exception))
+            {
+                // A message that reaches the person plain is better than one that does not arrive
+                return await this.telegramBotClient.SendTextMessageAsync(
+                    chatId: userTelegramId,
+                    text: message,
+                    replyToMessageId: replyToMessageId,
+                    replyMarkup: replyMarkup);
+            }
         }
 
         public async ValueTask DeleteMessageAsync(
@@ -72,6 +99,30 @@ namespace ExamsBot.Brokers.Telegrams
         public async ValueTask AnswerCallbackQueryAsync(string callbackQueryId) =>
             await this.telegramBotClient.AnswerCallbackQueryAsync(callbackQueryId);
 
+        public async ValueTask<string> GetBotUsernameAsync()
+        {
+            // The username does not change while the bot runs, so it is asked for only once
+            this.botUsername ??= (await this.telegramBotClient.GetMeAsync()).Username;
+
+            return this.botUsername;
+        }
+
+        public async ValueTask SetBotProfileAsync(
+            string description,
+            string shortDescription,
+            IEnumerable<(string Command, string Description)> commands)
+        {
+            await this.telegramBotClient.SetMyDescriptionAsync(description);
+            await this.telegramBotClient.SetMyShortDescriptionAsync(shortDescription);
+
+            await this.telegramBotClient.SetMyCommandsAsync(commands.Select(command =>
+                new BotCommand
+                {
+                    Command = command.Command,
+                    Description = command.Description
+                }));
+        }
+
         public async ValueTask EditMessageTextAsync(
             long userTelegramId,
             int messageId,
@@ -81,12 +132,29 @@ namespace ExamsBot.Brokers.Telegrams
             ValidateMessage(message);
             ValidateMessageId(messageId);
 
-            await this.telegramBotClient.EditMessageTextAsync(
-                chatId: userTelegramId,
-                messageId: messageId,
-                text: message,
-                replyMarkup: replyMarkup);
+            try
+            {
+                await this.telegramBotClient.EditMessageTextAsync(
+                    chatId: userTelegramId,
+                    messageId: messageId,
+                    text: TelegramMarkup.ToHtml(message),
+                    parseMode: ParseMode.Html,
+                    replyMarkup: replyMarkup);
+            }
+            catch (ApiRequestException exception) when (IsFormattingRejected(exception))
+            {
+                await this.telegramBotClient.EditMessageTextAsync(
+                    chatId: userTelegramId,
+                    messageId: messageId,
+                    text: message,
+                    replyMarkup: replyMarkup);
+            }
         }
+
+        // Telegram's answer when it cannot read the formatting of a message
+        private static bool IsFormattingRejected(ApiRequestException exception) =>
+            exception.ErrorCode == 400
+                && exception.Message.Contains("parse entities", StringComparison.OrdinalIgnoreCase);
 
         private void InitializeReceiver()
         {

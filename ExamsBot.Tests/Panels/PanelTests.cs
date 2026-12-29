@@ -138,6 +138,37 @@ namespace ExamsBot.Tests.Panels
         }
 
         [Fact]
+        public async Task ShouldShowLogoOnSignInPageAndInTopBar()
+        {
+            using var factory = new PanelFactory();
+            PanelClient anonymous = factory.CreatePanelClient(followRedirects: false);
+
+            // The sign-in page needs the logo before anyone is signed in
+            HttpResponseMessage logo = await anonymous.GetResponseAsync("/img/logo.svg");
+            Assert.Equal(HttpStatusCode.OK, logo.StatusCode);
+            Assert.Equal("image/svg+xml", logo.Content.Headers.ContentType.MediaType);
+            Assert.Contains(@"class=""login-logo""", await anonymous.GetAsync("/login"));
+
+            PanelClient client = await factory.CreateSignedInClientAsync();
+            Assert.Matches(@"<a class=""brand"" href=""/""><img src=""/img/logo\.svg""", await client.GetAsync("/"));
+        }
+
+        [Fact]
+        public async Task ShouldHighlightDashboardCardsOnlyWhenSomethingWaits()
+        {
+            using var factory = new PanelFactory();
+            PanelClient client = await factory.CreateSignedInClientAsync();
+
+            Assert.DoesNotContain("card-attention", await client.GetAsync("/"));
+
+            await factory.RegisterAsync(Sardor, "+998903000003", "Sardor Studentov");
+            await factory.SendTextAsync(Sardor, BotTexts.EnrollButton);
+            await factory.SendTextAsync(Sardor, "Fizika");
+
+            Assert.Matches(@"class=""card card-attention"" href=""/leads\?status=New""", await client.GetAsync("/"));
+        }
+
+        [Fact]
         public async Task ShouldShowAndManageTheWholeCenter()
         {
             using var factory = new PanelFactory();
@@ -343,7 +374,7 @@ namespace ExamsBot.Tests.Panels
 
             await factory.SendTextAsync(Sardor, BotTexts.SubmitAnswersButton);
             await factory.SendTextAsync(Sardor, testKey);
-            await factory.SendTextAsync(Sardor, "abcdb");
+            await factory.SubmitAnswersAsync(Sardor, "abcdb");
 
             replies = await factory.SendTextAsync(Teacher, BotTexts.AttendanceButton);
             replies = await factory.PressAsync(Teacher, InlineButtons(replies.Single())[0].CallbackData);

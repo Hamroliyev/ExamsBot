@@ -32,11 +32,11 @@
         <div class="label">Topshirilgan javoblar</div>
         <div class="value">@dashboard.ResultCount</div>
     </a>
-    <a class="card" href="/appeals?status=Open">
+    <a class="card @(dashboard.OpenAppealCount > 0 ? "card-attention" : null)" href="/appeals?status=Open">
         <div class="label">Javob kutayotgan murojaatlar</div>
         <div class="value">@dashboard.OpenAppealCount</div>
     </a>
-    <a class="card" href="/leads?status=New">
+    <a class="card @(dashboard.NewLeadCount > 0 ? "card-attention" : null)" href="/leads?status=New">
         <div class="label">Yangi lidlar</div>
         <div class="value">@dashboard.NewLeadCount</div>
     </a>
@@ -52,7 +52,7 @@
         <div class="label">Tushgan</div>
         <div class="value small">@PanelFormat.Money(dashboard.Collected)</div>
     </a>
-    <a class="card" href="/payments">
+    <a class="card @(dashboard.DebtorCount > 0 ? "card-attention" : null)" href="/payments">
         <div class="label">Qarz (@dashboard.DebtorCount ta qarzdor)</div>
         <div class="value small">@PanelFormat.Money(dashboard.Debt)</div>
     </a>

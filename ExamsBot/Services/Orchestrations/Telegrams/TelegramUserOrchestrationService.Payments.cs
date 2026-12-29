@@ -312,13 +312,16 @@ namespace ExamsBot.Services.Orchestrations.Telegrams
 
             foreach (PaymentLedgerRow row in debtors)
             {
-                await TryNotifyAsync(row.Student, BotTexts.DebtReminder(row.Group.Name, month, row.Debt));
+                await TryNotifyAsync(
+                    row.Student,
+                    await WithPaymentDetailsAsync(BotTexts.DebtReminder(row.Group.Name, month, row.Debt)));
 
-                await NotifyParentsAsync(row.Student.Id, BotTexts.ChildDebtReminder(
-                    childName: row.Student.FullName,
-                    groupName: row.Group.Name,
-                    month: month,
-                    debt: row.Debt));
+                await NotifyParentsAsync(row.Student.Id, await WithPaymentDetailsAsync(
+                    BotTexts.ChildDebtReminder(
+                        childName: row.Student.FullName,
+                        groupName: row.Group.Name,
+                        month: month,
+                        debt: row.Debt)));
             }
 
             await SendAsync(admin, BotTexts.RemindersSent(debtors.Count));
@@ -448,7 +451,10 @@ namespace ExamsBot.Services.Orchestrations.Telegrams
                     month: payment.PeriodMonth))
                 .ToList();
 
-            return BotTexts.PaymentSummary(month, statusLines, historyLines);
+            string summary = BotTexts.PaymentSummary(month, statusLines, historyLines);
+
+            // "How to pay" is shown to those who have a fee to pay
+            return statusLines.Count == 0 ? summary : await WithPaymentDetailsAsync(summary);
         }
 
         // One row per student of every active group that has a fee, for the given month.

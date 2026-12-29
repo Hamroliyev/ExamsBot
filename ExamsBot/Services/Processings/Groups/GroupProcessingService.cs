@@ -145,6 +145,38 @@ namespace ExamsBot.Services.Processings.Groups
             return await this.groupService.ModifyGroupAsync(group);
         }
 
+        public async ValueTask<Group> RenameGroupAsync(Group group, string name)
+        {
+            group.Name = name;
+            group.UpdatedAt = DateTime.UtcNow;
+
+            return await this.groupService.ModifyGroupAsync(group);
+        }
+
+        public async ValueTask<Group> ChangeTeacherAsync(Group group, Guid teacherId)
+        {
+            group.TeacherId = teacherId;
+            group.UpdatedAt = DateTime.UtcNow;
+
+            return await this.groupService.ModifyGroupAsync(group);
+        }
+
+        public async ValueTask<bool> RemoveStudentFromGroupAsync(Guid groupId, Guid studentId)
+        {
+            GroupStudent membership = await this.groupStudentService.RetrieveAllGroupStudents()
+                .FirstOrDefaultAsync(member =>
+                    member.GroupId == groupId && member.StudentId == studentId);
+
+            if (membership is null)
+            {
+                return false;
+            }
+
+            await this.groupStudentService.RemoveGroupStudentAsync(membership);
+
+            return true;
+        }
+
         private async ValueTask<string> GenerateUniqueJoinCodeAsync()
         {
             while (true)
